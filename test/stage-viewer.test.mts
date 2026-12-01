@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { stageViewer } from '../scripts/stage-viewer.mts';
 
 const inputs = [
-  ['web/index.html', '<!doctype html><html><head></head><body><link rel="stylesheet" href="/style.css"><script src="/app.js" type="module"></script></body></html>'],
+  ['web/index.html', '<!doctype html><html><head></head><body><a href="/">Home</a><link rel="stylesheet" href="/style.css"><script src="/app.js" type="module"></script></body></html>'],
   ['web/style.css', 'body { color: black }'],
   ['dist/web/app.js', "import { x } from './report.js';\nconsole.log(x);"],
   ['dist/web/report.js', "export const x = './fixture.js';"],
@@ -34,8 +34,9 @@ test('stages only the allowlisted browser files with viewer mode and content man
     assert.deepEqual(names, ['app.js', 'deployment.json', 'fixture.js', 'index.html', 'mode.js', 'report.js', 'style.css'].sort());
     const html = await readFile(join(out, 'index.html'), 'utf8');
     assert.match(html, /<meta name="collective-mode" content="viewer">/);
-    assert.match(html, /href="\/style\.css"/);
-    assert.match(html, /src="\/app\.js"/);
+    assert.match(html, /href="\.\/style\.css"/);
+    assert.match(html, /src="\.\/app\.js"/);
+    assert.match(html, /href="\.\/"/);
     assert.equal(manifest.revision, 'abc123');
     const deployment = JSON.parse(await readFile(join(out, 'deployment.json'), 'utf8'));
     for (const name of names.filter((name) => name !== 'deployment.json')) {

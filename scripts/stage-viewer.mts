@@ -48,6 +48,7 @@ export async function stageViewer(sourceRoot: string, outputDir: string, revisio
   if (/<meta\s+name=["']collective-mode["']/i.test(html)) throw new Error('Source HTML already declares collective-mode');
   if (/<(?:script|link)\b[^>]*(?:https?:|\.\.\/|\/\/)/i.test(html)) throw new Error('Unexpected external or parent asset reference');
   if (!html.includes('href="/style.css"') || !html.includes('src="/app.js"')) throw new Error('Unexpected console asset URLs');
+  html = html.replaceAll('href="/style.css"', 'href="./style.css"').replaceAll('src="/app.js"', 'src="./app.js"').replaceAll('href="/"', 'href="./"');
   html = html.replace('</head>', '  <meta name="collective-mode" content="viewer">\n</head>');
   if (!html.includes('name="collective-mode" content="viewer"')) throw new Error('Could not set viewer mode');
   copied.set('index.html', Buffer.from(html));
