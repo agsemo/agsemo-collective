@@ -21,4 +21,44 @@ function validatePublication(c) {
  if(!Array.isArray(c.procedure?.steps)||!c.procedure.steps.length)throw Error('Procedure steps required');
  if(!Number.isFinite(Date.parse(c.validity?.expires_at))||Date.parse(c.validity.expires_at)<=Date.now())throw Error('Unexpired validity required');
 }
-export class CollectiveMemory{#keys;#revokedKeys;#items=new Map();#outcomes=[];constructor({keys,revokedKeys=new Set()}={}){if(!keys)throw new Error('trusted key registry required');this.#keys=new Map(keys instanceof Map?keys:Object.entries(keys));this.#revokedKeys=new Set(revokedKeys);}revokeKey(id){this.#revokedKeys.add(id);}publish(c){validatePublication(c);if(!verifyCapsule(c,this.#keys,this.#revokedKeys))throw new Error('invalid or untrusted signature');if(this.#items.has(c.capsule_id))throw new Error('capsule already exists');this.#items.set(c.capsule_id,{capsule:freezeDeep(structuredClone(c)),status:'active'});}search(ctx,access){if(!access?.tenant||!access?.collective)throw new Error('authenticated tenant and collective required');return [...this.#items.values()].filter(x=>x.status==='active'&&verifyCapsule(x.capsule,this.#keys,this.#revokedKeys)&&x.capsule.scope?.tenant===access.tenant&&x.capsule.scope?.collective===access.collective&&isApplicable(x.capsule,ctx)).map(x=>structuredClone(x.capsule));}revoke(id,reason){const i=this.#items.get(id);if(!i)return false;i.status='revoked';i.reason=String(reason);return true;}recordOutcome(id,outcome){if(!this.#items.has(id))throw new Error('unknown capsule');this.#outcomes.push(Object.freeze({...structuredClone(outcome),capsule_id:id,recorded_at:new Date().toISOString()}));}outcomes(id){return this.#outcomes.filter(x=>x.capsule_id===id).map(x=>({...x}));}provenance(id){return structuredClone(this.#items.get(id)?.capsule.provenance_roots??[]);}}
+export function signAttestation(capsule,{casesPassed,casesTotal,mode,checkerId},privateKey) {
+ const payload={capsule_digest:capsuleDigest(capsule),cases_passed:casesPassed,cases_total:casesTotal,evidence_mode:mode,checker_id:checkerId};
+ validateJson(payload);
+ return freezeDeep({...payload,signature:sign(null,Buffer.from(canonical(payload)),privateKey).toString('base64')});
+}
+function verifyAttestation(c,a,checkerKeys,mode) {
+ try {
+  if(!a||a.capsule_digest!==capsuleDigest(c)||a.evidence_mode!==mode||!Number.isSafeInteger(a.cases_total)||a.cases_total<1||a.cases_passed!==a.cases_total)return false;
+  const key=checkerKeys.get(a.checker_id);
+  if(!key||a.checker_id===c.integrity.key_id)return false;
+  const {signature,...payload}=a;
+  return verify(null,Buffer.from(canonical(payload)),key,Buffer.from(signature,'base64'));
+ }catch{return false;}
+}
+export class CollectiveMemory {
+ #keys;#checkerKeys;#mode;#revokedKeys;#items=new Map();#outcomes=[];
+ constructor({keys,checkerKeys=new Map(),mode='synthetic',revokedKeys=new Set()}={}) {
+  if(!keys)throw Error('Trusted key registry required');
+  if(!['synthetic','live'].includes(mode))throw Error('Invalid evidence mode');
+  this.#keys=new Map(keys instanceof Map?keys:Object.entries(keys));
+  this.#checkerKeys=new Map(checkerKeys);this.#mode=mode;this.#revokedKeys=new Set(revokedKeys);
+ }
+ revokeKey(id){this.#revokedKeys.add(id);}
+ publish(c,attestation) {
+  validatePublication(c);
+  if(!verifyCapsule(c,this.#keys,this.#revokedKeys))throw Error('Invalid or untrusted signature');
+  if(!verifyAttestation(c,attestation,this.#checkerKeys,this.#mode)||this.#revokedKeys.has(attestation.checker_id))throw Error('Verified checker attestation required');
+  const author=this.#keys.get(c.integrity.key_id),checker=this.#checkerKeys.get(attestation.checker_id);
+  if(author.export({type:'spki',format:'der'}).equals(checker.export({type:'spki',format:'der'})))throw Error('Author cannot attest its own capsule');
+  if(this.#items.has(c.capsule_id))throw Error('Capsule already exists');
+  this.#items.set(c.capsule_id,{capsule:freezeDeep(structuredClone(c)),attestation:freezeDeep(structuredClone(attestation)),status:'active'});
+ }
+ search(ctx,access) {
+  if(!access?.tenant||!access?.collective)throw Error('Authenticated tenant and collective required');
+  return [...this.#items.values()].filter(x=>x.status==='active'&&!this.#revokedKeys.has(x.attestation.checker_id)&&verifyCapsule(x.capsule,this.#keys,this.#revokedKeys)&&x.capsule.scope.tenant===access.tenant&&x.capsule.scope.collective===access.collective&&isApplicable(x.capsule,ctx)).map(x=>structuredClone(x.capsule));
+ }
+ revoke(id,reason){const i=this.#items.get(id);if(!i)return false;i.status='revoked';i.reason=String(reason);return true;}
+ recordOutcome(id,outcome){if(!this.#items.has(id))throw Error('Unknown capsule');this.#outcomes.push(freezeDeep({...structuredClone(outcome),capsule_id:id,recorded_at:new Date().toISOString()}));}
+ outcomes(id){return this.#outcomes.filter(x=>x.capsule_id===id).map(x=>structuredClone(x));}
+ provenance(id){return structuredClone(this.#items.get(id)?.capsule.provenance_roots??[]);}
+}

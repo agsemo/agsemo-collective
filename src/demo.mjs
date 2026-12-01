@@ -1,3 +1,4 @@
+import { checkInSeparateProcess } from './checker.mjs';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { CollectiveMemory, signCapsule } from './memory.mjs';
 import { createInventoryFixture, executeProcedure, inventoryProcedure, inventoryRegistry, verifyInventoryResult } from './runtime.mjs';
@@ -8,7 +9,6 @@ const dataset = (prefix,count) => Array.from({length:count},(_,i)=>({id:`${prefi
 
 export async function runDemo({proposal,providerEvidence}={}) {
  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
- const memory=new CollectiveMemory({keys:new Map([['demo-author',publicKey]])});
  const procedure=proposal??inventoryProcedure(20);
  const events=[];
  async function execute(agent,rows,plan,pageSize) {
@@ -21,16 +21,22 @@ export async function runDemo({proposal,providerEvidence}={}) {
  if(!a.verification.passed)throw Error('Author procedure failed verification');
  events.push({type:'verified',agent:'A',passed:true});
  const capsule=signCapsule({capsule_id:randomUUID(),version:1,kind:'procedure',environment:context,applicability:{domain:'inventory',read_write_class:'read-only'},scope:access,validity:{expires_at:new Date(Date.now()+3600000).toISOString()},provenance_roots:['demo-team'],procedure},privateKey,'demo-author');
- memory.publish(capsule);
+ const checked=await checkInSeparateProcess({capsule,result:{category:'fire',records:a.records},sourceItems:dataset('source',11),category:'fire'});
+ if(!checked.verification.passed)throw Error('Independent checker rejected author result');
+ const attestation=checked.attestation;
+ const memory=new CollectiveMemory({keys:new Map([['demo-author',publicKey]]),checkerKeys:new Map([['isolated-checker',checked.publicKey]])});
+ memory.publish(capsule,attestation);
  memory.recordOutcome(capsule.capsule_id,{agent:'A',...a.verification,evidence_mode:'synthetic'});
  events.push({type:'published',capsule_id:capsule.capsule_id});
  const selected=memory.search(context,access)[0];
  const b=await execute('B',dataset('transfer',23),selected.procedure,4);
+ const bCheck=await checkInSeparateProcess({capsule:selected,result:{category:'fire',records:b.records},sourceItems:dataset('transfer',23),category:'fire'});
+ b.verification=bCheck.verification;
  memory.recordOutcome(capsule.capsule_id,{agent:'B',...b.verification,evidence_mode:'synthetic'});
  const incompatible=memory.search({...context,contract_version:'v2'},access);
  let maliciousRejected=false;
  try {await executeProcedure({capsule:{steps:[{op:'call',operation_id:'shell.exec',params:{literal:{command:'echo unsafe'}},save_as:'x'}]},registry:{}});}catch {maliciousRejected=true;}
  memory.revoke(capsule.capsule_id,'Contract changed, revalidation required');
  const revokedRejected=memory.search(context,access).length===0;
- return {run_id:randomUUID(),created_at:new Date().toISOString(),mode:'synthetic',origin:proposal?'External procedure executed on synthetic inventory data':'Curated procedure executed on synthetic inventory data',provider_evidence:providerEvidence??null,affiliation:'A and B are software roles operated by the same team',limitations:[...(proposal?[]:['Procedure is authored in code, not discovered by a model']),'No model baseline or measured learning benefit',...(providerEvidence?['Provider delivery is separate from settlement confirmation']:['No live Telegraph purchase in this run'])],agents:[a,b],capsule,checks:{transfer:b.verification.passed,incompatible:incompatible.length===0,malicious:maliciousRejected,revoked:revokedRejected},outcomes:memory.outcomes(capsule.capsule_id),events,cost:{unit:'connector calls',total:a.trace.calls+b.trace.calls,payment_state:'not_attempted'}};
+ return {run_id:randomUUID(),created_at:new Date().toISOString(),mode:'synthetic',origin:proposal?'External procedure executed on synthetic inventory data':'Curated procedure executed on synthetic inventory data',provider_evidence:providerEvidence??null,affiliation:'A and B are software roles operated by the same team',limitations:[...(proposal?[]:['Procedure is authored in code, not discovered by a model']),'No model baseline or measured learning benefit',...(providerEvidence?['Provider delivery is separate from settlement confirmation']:['No live Telegraph purchase in this run'])],agents:[a,b],capsule,attestation,checks:{transfer:b.verification.passed,incompatible:incompatible.length===0,malicious:maliciousRejected,revoked:revokedRejected},outcomes:memory.outcomes(capsule.capsule_id),events,cost:{unit:'connector calls',total:a.trace.calls+b.trace.calls,payment_state:'not_attempted'}};
 }
