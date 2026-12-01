@@ -208,6 +208,33 @@ test('durable provenance uses validated scope and does not return a report when 
  assert.equal(loads,1,'invalid scope is rejected before storage load');assert.equal(saves,1);
 });
 
+test('completed-run storage receives verified lifecycle records and rejects persistence failures',async()=>{
+ let saves=0;
+ const access={tenant:'atomic-tenant',collective:'atomic-team'};
+ const store={
+  async load(){return {revision:7};},
+  async saveCompleted(scope:typeof access,graph:ProvenanceGraph,revision:number,report:import('../src/scenario.mts').ScenarioReport,publications:import('../src/scenario-storage.mts').ScenarioPublication[]){
+   saves++;assert.deepEqual(scope,access);assert.equal(revision,7);assert.ok(graph.nodeCount>0);
+   assert.deepEqual(publications.map(p=>p.lifecycle.state).sort(),['published','revoked']);
+   assert.equal(publications.flatMap(p=>p.outcomes).length,3);
+   assert.deepEqual(publications.flatMap(p=>p.outcomes).map(o=>o.agentId).sort(),['A','B','C']);
+   for(const publication of publications){
+    assert.deepEqual(publication.capsule.scope,access);
+    assert.equal(publication.lifecycle.digest,publication.attestation.capsule_digest);
+    assert.ok(publication.policy.keys instanceof Map);
+    for(const key of publication.policy.keys.values())assert.equal(key.type,'public');
+   }
+   assert.equal(report.raw.provenance.storage,'postgresql');
+   throw Error('atomic report insertion failed');
+  },
+ };
+ await assert.rejects(runScenario({access,scenarioStorage:store}),/atomic report insertion failed/);
+ assert.equal(saves,1);
+ await assert.rejects(runScenario({scenarioStorage:{} as never}),/Invalid scenario storage/);
+ await assert.rejects(runScenario({scenarioStorage:store,provenanceStorage:{load:async()=>({revision:0,graph:new ProvenanceGraph('demo')}),save:async()=>1}}),/Choose either scenario or provenance storage/);
+ assert.equal(saves,1);
+});
+
 // Shape validation. When the console contract file is present next to this repo (web/report.ts)
 // the report is parsed with its own parser; otherwise the structural checks below run alone.
 const REPORT_CANDIDATES = [resolve(import.meta.dirname, '../web/report.ts')];

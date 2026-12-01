@@ -37,11 +37,13 @@ import {
   signAttestation,
   signCapsule,
   type Access,
+  type Attestation,
   type Capsule,
   type Context,
 } from './memory.mts';
 import { ProvenanceGraph, type RevocationFanout } from './provenance.mts';
 import type { ProvenanceStorage } from './provenance-storage.mts';
+import type { ScenarioStorage, ScenarioPublication } from './scenario-storage.mts';
 import {
   executeProcedure,
   inventoryProcedure,
@@ -353,6 +355,7 @@ export interface ScenarioRaw {
     history: LifecycleStatus['history'];
   }>;
   provenance: { nodes: number; edges: number; storage: 'postgresql' | 'ephemeral'; revision?: number };
+  persistence?: { storage: 'postgresql'; atomic: true };
 }
 
 export interface ScenarioReport extends ConsoleReport {
@@ -372,6 +375,8 @@ export interface ScenarioOptions {
   access?: Access;
   // Optional durable snapshot adapter. A run saves a new snapshot using revision CAS.
   provenanceStorage?: Pick<ProvenanceStorage, 'load' | 'save'>;
+  // Optional completed-run transaction, mutually exclusive with graph-only storage
+  scenarioStorage?: Pick<ScenarioStorage, 'load' | 'saveCompleted'>;
 }
 
 export const GATE_NAMES = {
@@ -523,7 +528,7 @@ function mapState(state: LifecycleState): ReportLifecycleState {
   }
 }
 
-function normalizeOptions(options: ScenarioOptions): { seed: string; now: Date | undefined; purchases: PurchaseEntry[]; mode: ModeLabel; access: Access; provenanceStorage?: Pick<ProvenanceStorage, 'load' | 'save'> } {
+function normalizeOptions(options: ScenarioOptions): { seed: string; now: Date | undefined; purchases: PurchaseEntry[]; mode: ModeLabel; access: Access; provenanceStorage?: Pick<ProvenanceStorage, 'load' | 'save'>; scenarioStorage?: Pick<ScenarioStorage, 'load' | 'saveCompleted'> } {
   if (options === null || typeof options !== 'object') throw new Error('Invalid scenario options');
   const { seed = 'collective-scenario', now, purchases = [], mode = 'recorded' } = options;
   const validSeed = typeof seed === 'number' ? Number.isSafeInteger(seed) : typeof seed === 'string' && seed.length > 0 && seed.length <= 100;
@@ -537,7 +542,10 @@ function normalizeOptions(options: ScenarioOptions): { seed: string; now: Date |
   const access={tenant:requestedAccess.tenant,collective:requestedAccess.collective};
   const provenanceStorage=options.provenanceStorage;
   if(provenanceStorage!==undefined&&(!provenanceStorage||typeof provenanceStorage.load!=='function'||typeof provenanceStorage.save!=='function'))throw new Error('Invalid provenance storage');
-  return { seed: String(seed), now, purchases, mode, access, provenanceStorage };
+  const scenarioStorage=options.scenarioStorage;
+  if(scenarioStorage!==undefined&&(!scenarioStorage||typeof scenarioStorage.load!=='function'||typeof scenarioStorage.saveCompleted!=='function'))throw new Error('Invalid scenario storage');
+  if(provenanceStorage&&scenarioStorage)throw new Error('Choose either scenario or provenance storage');
+  return { seed: String(seed), now, purchases, mode, access, provenanceStorage, scenarioStorage };
 }
 
 // ---------------------------------------------------------------------------
@@ -546,6 +554,8 @@ function normalizeOptions(options: ScenarioOptions): { seed: string; now: Date |
 
 interface Shelf {
   capsule: Capsule;
+  attestation: Attestation;
+  policy: ConstructorParameters<typeof CollectiveMemory>[0];
   ref: CapsuleRef;
   registry: LifecycleRegistry;
   memory: CollectiveMemory;
@@ -557,9 +567,10 @@ interface Shelf {
 }
 
 export async function runScenario(options: ScenarioOptions = {}): Promise<ScenarioReport> {
-  const { seed, now: fixedNow, purchases, mode, access, provenanceStorage } = normalizeOptions(options);
+  const { seed, now: fixedNow, purchases, mode, access, provenanceStorage, scenarioStorage } = normalizeOptions(options);
   const TENANT=access.tenant,COLLECTIVE=access.collective,ACCESS=access;
-  const expectedProvenanceRevision=provenanceStorage?(await provenanceStorage.load(access)).revision:undefined;
+  const selectedStorage=scenarioStorage??provenanceStorage;
+  const expectedProvenanceRevision=selectedStorage?(await selectedStorage.load(access)).revision:undefined;
   const clock = (): Date => (fixedNow ? new Date(fixedNow.getTime()) : new Date());
   const runId = randomUUID();
   const createdAt = clock().toISOString();
@@ -777,16 +788,19 @@ export async function runScenario(options: ScenarioOptions = {}): Promise<Scenar
     });
     const decision = registry.publish(ref, { policy: { collectives: [COLLECTIVE], requireHeldout: true }, actor: 'publication-policy' });
     if (!decision.published) throw new Error(`Publication gate refused: ${decision.reasons.join(', ')}`);
-    const memory = new CollectiveMemory({
+    const policy:ConstructorParameters<typeof CollectiveMemory>[0]={
       keys: authorKeys,
       checkerKeys: new Map<string, KeyObject>([[attestation.checker_id, evidence.publicKey]]),
       mode: 'synthetic',
-    });
+    };
+    const memory = new CollectiveMemory(policy);
     memory.publish(capsule, attestation);
     const status = registry.status(ref, clock());
     if (!status) throw new Error('Capsule status missing');
     const shelf: Shelf = {
       capsule,
+      attestation,
+      policy,
       ref,
       registry,
       memory,
@@ -1505,7 +1519,7 @@ export async function runScenario(options: ScenarioOptions = {}): Promise<Scenar
       [capsuleV1.capsule_id]: lifecycleOf(shelfV1),
       [capsuleV2.capsule_id]: lifecycleOf(shelfV2),
     },
-    provenance: { nodes: graph.nodeCount, edges: graph.edgeCount, storage: provenanceStorage ? 'postgresql' : 'ephemeral' },
+    provenance: { nodes: graph.nodeCount, edges: graph.edgeCount, storage: selectedStorage ? 'postgresql' : 'ephemeral' },
   };
 
   const report:ScenarioReport={
@@ -1521,6 +1535,16 @@ export async function runScenario(options: ScenarioOptions = {}): Promise<Scenar
     limitations,
     raw,
   };
+  if(scenarioStorage){
+    const publications:ScenarioPublication[]=shelves.map(shelf=>({
+      capsule:shelf.capsule,attestation:shelf.attestation,policy:shelf.policy,lifecycle:statusOf(shelf),
+      outcomes:shelf.memory.outcomes(shelf.capsule.capsule_id,ACCESS).map(outcome=>{
+        if(typeof outcome.agent!=='string'||typeof outcome.passed!=='boolean')throw Error('Invalid recorded scenario outcome');
+        return {taskId:taskId(outcome.agent),agentId:outcome.agent,passed:outcome.passed,evidence:outcome};
+      }),
+    }));
+    return scenarioStorage.saveCompleted(access,graph,expectedProvenanceRevision!,report,publications);
+  }
   if(provenanceStorage){
     const revision=await provenanceStorage.save(access,graph,expectedProvenanceRevision!);
     report.raw.provenance={...report.raw.provenance,revision};

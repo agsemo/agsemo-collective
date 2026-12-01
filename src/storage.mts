@@ -1,13 +1,22 @@
 import {Pool,type PoolClient} from 'pg';
 import {randomUUID} from 'node:crypto';
+import {AsyncLocalStorage} from 'node:async_hooks';
 import {CollectiveMemory,capsuleDigest,type Capsule,type Attestation,type Context,type Access} from './memory.mts';
+
+const activeAtomicStorage=new AsyncLocalStorage<MemoryStorage>();
 
 // The caller resolves tenant identity before entering the storage boundary
 export class MemoryStorage {
  private pool:Pool;
+ #atomicContext?:{tenant:string;client:PoolClient;active:boolean};
  constructor(pool:Pool){this.pool=pool;}
  async transaction<T>(tenant:string,action:(client:PoolClient)=>Promise<T>):Promise<T>{
-  if(!tenant)throw Error('Authenticated tenant required');
+  if(typeof tenant!=='string'||!tenant.trim())throw Error('Authenticated tenant required');
+  if(this.#atomicContext){
+   if(!this.#atomicContext.active)throw Error('Atomic storage scope has expired');
+   if(tenant!==this.#atomicContext.tenant)throw Error('Atomic storage tenant mismatch');
+   return action(this.#atomicContext.client);
+  }
   const client=await this.pool.connect();
   try {
    const role=await client.query<{rolsuper:boolean;rolbypassrls:boolean}>('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
@@ -15,6 +24,17 @@ export class MemoryStorage {
    await client.query('BEGIN');await client.query("SELECT set_config('app.tenant_id',$1,true)",[tenant]);
    const result=await action(client);await client.query('COMMIT');return result;
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+ }
+ async atomic<T>(tenant:string,action:(bound:MemoryStorage)=>Promise<T>):Promise<T>{
+  if(this.#atomicContext||activeAtomicStorage.getStore()===this)throw Error('Nested atomic storage scopes are not allowed');
+  if(typeof tenant!=='string'||!tenant.trim())throw Error('Authenticated tenant required');
+  let context:{tenant:string;client:PoolClient;active:boolean}|undefined;
+  return this.transaction(tenant,async client=>{
+   context={tenant,client,active:true};
+   const bound=new MemoryStorage(this.pool);
+   bound.#atomicContext=context;
+   try{return await activeAtomicStorage.run(this,()=>action(bound));}finally{context.active=false;}
+  });
  }
  private validateAccess(access:Access):void{
   if(!access||typeof access.tenant!=='string'||!access.tenant.trim()||typeof access.collective!=='string'||!access.collective.trim())throw Error('Authenticated collective required');

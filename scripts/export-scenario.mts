@@ -6,7 +6,7 @@ import { runScenario } from '../src/scenario.mts';
 import { createScenarioManifest } from '../src/scenario-export.mts';
 import {Pool} from 'pg';
 import {MemoryStorage} from '../src/storage.mts';
-import {ProvenanceStorage} from '../src/provenance-storage.mts';
+import {ScenarioStorage} from '../src/scenario-storage.mts';
 
 const execFileAsync = promisify(execFile);
 const outputArg = process.argv[2];
@@ -22,13 +22,14 @@ const revision = await execFileAsync('git', ['rev-parse', 'HEAD'], {cwd: reposit
 const sourceClean = await execFileAsync('git', ['status', '--porcelain'], {cwd: repository}).then(x => x.stdout.trim()==='').catch(() => null);
 const pool=databaseUrl?new Pool({connectionString:databaseUrl}):undefined;
 const report = await (async()=>{
- try{return await runScenario({seed:'reproducibility-v1',...(pool?{access:{tenant:tenant!,collective:collective!},provenanceStorage:new ProvenanceStorage(new MemoryStorage(pool))}:{})});}
+ try{return await runScenario({seed:'reproducibility-v1',...(pool?{access:{tenant:tenant!,collective:collective!},scenarioStorage:new ScenarioStorage(new MemoryStorage(pool))}:{})});}
  finally{if(pool)await pool.end();}
 })();
+if(report.raw.persistence?.atomic)console.log(JSON.stringify({persisted_run_id:report.run_id}));
 const reportJson = `${JSON.stringify(report, null, 2)}\n`;
 const command = 'node scripts/export-scenario.mts evidence-bundle';
 const manifest = createScenarioManifest(report, reportJson, revision, process.version, command, undefined, sourceClean);
 // Keep partial output for diagnosis if a write fails, never remove a caller-selected directory
 await writeFile(join(output,'report.json'), reportJson, { flag: 'wx' });
 await writeFile(join(output,'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'wx' });
-console.log(JSON.stringify({ output: outputArg, files: Object.keys(manifest.files), source_revision: revision }));
+console.log(JSON.stringify({ output: outputArg, files: Object.keys(manifest.files), run_id: report.run_id, source_revision: revision }));

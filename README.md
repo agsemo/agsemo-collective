@@ -320,7 +320,7 @@ Earlier snapshots remain immutable and are not merged into the new run, restored
 
 A stale revision or database error rejects the scenario call without returning a success report
 
-The export CLI enables provenance persistence when all three variables are set, a partial configuration is rejected and an absent configuration stays ephemeral
+The export CLI enables completed-run persistence when all three variables are set, a partial configuration is rejected and an absent configuration stays ephemeral
 
 ```sh
 SCENARIO_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:PORT/DATABASE \
@@ -330,6 +330,30 @@ node scripts/export-scenario.mts evidence-bundle
 
 Apply the SQL migrations and grant the restricted application role access before enabling this option
 
-PostgreSQL stores the provenance snapshot only, capsule lifecycle records and the scenario report are not atomically persisted with it
+The export CLI uses `ScenarioStorage` and migration `007_scenario_runs.sql` to commit signed capsules, their full lifecycle records, A/B/C outcomes, publication and revocation outbox events, the graph revision and the final report in one transaction
+
+A revision conflict or failed final report insert rolls back every database record from that run, the scenario does not return a successful durable report
+
+`ScenarioStorage.getRun(access, runId)` reads the saved report after restart under tenant and collective RLS, completed run records are immutable
+
+Public verification keys are retained per capsule for later inspection, private keys are never stored and embedded keys do not become an operator trust registry automatically
+
+`runScenario({scenarioStorage, access})` selects this atomic mode, it cannot be combined with the graph-only `provenanceStorage` option
+
+Each completed run has fresh capsule IDs and a fresh graph, this persists the finished result rather than resuming intermediate execution or establishing accumulated learning
+
+The local `/api/scenario` route remains ephemeral, use the configured export CLI to select completed-run persistence
+
+A failure writing exported files after the database commit does not undo that commit, the exporter prints `persisted_run_id` before writing files
+
+Read the stored report without executing the scenario again:
+
+```sh
+SCENARIO_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+MEMORY_TENANT=tenant-a MEMORY_COLLECTIVE=inventory-team \
+node scripts/read-scenario.mts RUN_ID
+```
+
+A missing run and a run in another scope both fail as not found
 
 The fixture connectors make no external inventory or payment calls, provenance persistence connects to PostgreSQL
