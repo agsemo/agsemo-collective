@@ -17,6 +17,7 @@ export class MemoryStorage {
    if(tenant!==this.#atomicContext.tenant)throw Error('Atomic storage tenant mismatch');
    return action(this.#atomicContext.client);
   }
+  if(activeAtomicStorage.getStore()===this)throw Error('Use the bound storage inside an atomic scope');
   const client=await this.pool.connect();
   try {
    const role=await client.query<{rolsuper:boolean;rolbypassrls:boolean}>('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');

@@ -68,6 +68,7 @@ test('completed scenario lifecycle, outcomes, graph and report commit atomically
   let escaped:MemoryStorage|undefined;
   await boundary.atomic(access.tenant,async bound=>{
    escaped=bound;
+   await assert.rejects(boundary.transaction(access.tenant,async()=>undefined),/Use the bound storage/);
    await assert.rejects(boundary.atomic(access.tenant,async()=>undefined),/Nested atomic/);
    await assert.rejects(bound.atomic(access.tenant,async()=>undefined),/Nested atomic/);
    await bound.transaction(access.tenant,async()=>undefined);
@@ -75,7 +76,7 @@ test('completed scenario lifecycle, outcomes, graph and report commit atomically
   });
   await assert.rejects(escaped!.transaction(access.tenant,async()=>undefined),/expired/);
 
-  // Fail after graph CAS and all publication writes by colliding on the immutable run id.
+  // Fail after graph CAS and all publication writes by colliding on the immutable run id
   const before=await scenarios.load(access);
   const beforeCounts=await boundary.transaction(access.tenant,async client=>{
    await client.query("SELECT set_config('app.collective_id',$1,true)",[access.collective]);
@@ -93,7 +94,7 @@ test('completed scenario lifecycle, outcomes, graph and report commit atomically
   });
   assert.deepEqual(afterCounts,beforeCounts);
 
-  // Two independently completed runs that read the same graph head have one CAS winner.
+  // Two independently completed runs that read the same graph head have one CAS winner
   let arrivals=0,release!:()=>void;
   const bothLoaded=new Promise<void>(resolve=>{release=resolve;});
   const synchronizedStorage={

@@ -1,4 +1,4 @@
--- A completed scenario, its signed lifecycle records and its graph revision commit together.
+-- A completed scenario, its signed lifecycle records and its graph revision commit together
 CREATE TABLE IF NOT EXISTS scenario_runs (
   tenant_id text NOT NULL,
   collective_id text NOT NULL,

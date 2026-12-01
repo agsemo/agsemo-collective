@@ -43,7 +43,7 @@ export class ScenarioStorage {
   const capsuleIds=new Set<string>();
   const reportCapsules=new Map((report.capsules??[]).map(entry=>[`${entry.capsule_id}:${entry.version}`,entry]));
   const reportLifecycles=report.raw.capsule_lifecycle;
-  if(publications.length===0||publications.length!==reportCapsules.size||publications.length!==Object.keys(reportLifecycles).length)throw Error('Completed report and publication bundle do not match');
+  if(reportCapsules.size!==(report.capsules??[]).length||publications.length===0||publications.length!==reportCapsules.size||publications.length!==Object.keys(reportLifecycles).length)throw Error('Completed report and publication bundle do not match');
   const taskById=new Map((report.tasks??[]).map(task=>[task.task_id,task]));
   const recordedOutcomes=new Set<string>();
   for(const publication of publications){
@@ -59,7 +59,7 @@ export class ScenarioStorage {
    if(!Array.isArray(publication.outcomes)||!publication.outcomes.length)throw Error('Scenario capsule outcomes are required');
    for(const outcome of publication.outcomes){
     const task=taskById.get(outcome.taskId);
-    if(!outcome.taskId||!outcome.agentId||typeof outcome.passed!=='boolean'||!outcome.evidence||typeof outcome.evidence!=='object'||Array.isArray(outcome.evidence)||!task||task.agent!==outcome.agentId||!['succeeded','failed'].includes(task.outcome.status)||task.outcome.status==='succeeded'!==outcome.passed||recordedOutcomes.has(outcome.taskId))throw Error('Scenario outcome does not match report');
+    if(!outcome.taskId||!outcome.agentId||typeof outcome.passed!=='boolean'||!outcome.evidence||typeof outcome.evidence!=='object'||Array.isArray(outcome.evidence)||!task||task.agent!==outcome.agentId||!['succeeded','failed'].includes(task.outcome.status)||(task.outcome.status==='succeeded')!==outcome.passed||recordedOutcomes.has(outcome.taskId))throw Error('Scenario outcome does not match report');
     recordedOutcomes.add(outcome.taskId);
    }
    lifecycleSnapshots[key]=structuredClone(lifecycle);
