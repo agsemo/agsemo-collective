@@ -31,9 +31,15 @@ Both commands require a new output directory and never replace an existing bundl
 
 The evidence bundle contains a freshly executed scripted scenario, a fixed dataset seed and a SHA-256 manifest, source revision and worktree status are recorded, fresh keys and timestamps differ between runs
 
-Serve `viewer-dist` at the root of a static site, its Run button is disabled and local evidence imports remain in the browser, missing or unknown deployment modes also disable execution
+Serve `viewer-dist` at the root of a static site or under a directory path, its Run button is disabled and local evidence imports remain in the browser, missing or unknown deployment modes also disable execution
 
 `firebase.json` provides static hosting headers and publishes only `viewer-dist`, select a separate project explicitly when deploying, no hosting resources are created by the staging command
+
+For GitHub Pages, select GitHub Actions as the repository publishing source and manually run [Deploy evidence viewer](.github/workflows/viewer-pages.yml) from `main`, the workflow follows the [GitHub Pages workflow contract](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), builds only the staged viewer and does not run on push
+
+The staged document carries a CSP that blocks script connections and a no-referrer policy, HTTP-only headers such as [frame-ancestors](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors) still depend on the host, a Pages deployment does not inherit the Firebase HTTP header configuration
+
+No backend, model calls, payments or database are deployed by this workflow
 
 The Node server defaults to local execution, `COLLECTIVE_MODE=viewer` changes the UI only and is not server authorization, the legacy demo endpoints must remain restricted to synthetic deployments without payment credentials
 

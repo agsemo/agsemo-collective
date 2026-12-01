@@ -37,6 +37,10 @@ test('stages only the allowlisted browser files with viewer mode and content man
     assert.match(html, /href="\.\/style\.css"/);
     assert.match(html, /src="\.\/app\.js"/);
     assert.match(html, /href="\.\/"/);
+    assert.match(html, /http-equiv="Content-Security-Policy"/);
+    assert.match(html, /connect-src 'none'/);
+    assert.match(html, /name="referrer" content="no-referrer"/);
+    assert.ok(html.indexOf('http-equiv="Content-Security-Policy"')<html.indexOf('rel="stylesheet"'));
     assert.equal(manifest.revision, 'abc123');
     const deployment = JSON.parse(await readFile(join(out, 'deployment.json'), 'utf8'));
     for (const name of names.filter((name) => name !== 'deployment.json')) {
