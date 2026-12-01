@@ -77,3 +77,15 @@ Apply both SQL migrations in filename order before using outbox delivery
 Trust configuration is supplied by the caller, loading a public key from an untrusted capsule does not make it trusted
 
 `dispatchEvents` delivers leased outbox records to an application callback and acknowledges successful handling, consumers must deduplicate by `event_id` because a crash after handling can cause redelivery
+
+## Verify an exported report
+
+```sh
+node scripts/verify-evidence.mts REPORT.json
+```
+
+The offline check verifies the capsule and checker signatures and compares A/B outputs with the included synthetic inputs
+
+Embedded keys prove internal consistency only, an external verifier still needs a trusted key registry to establish identity
+
+This command does not prove a live purchase, settlement, benchmark benefit or the runtime rejection gates

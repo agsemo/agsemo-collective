@@ -67,7 +67,7 @@ export function signAttestation(capsule: Capsule, fields: { casesPassed: number;
   validateJson(payload);
   return freezeDeep({ ...payload, signature: sign(null, Buffer.from(canonical(payload)), privateKey).toString('base64') });
 }
-function verifyAttestation(capsule: Capsule, attestation: Attestation, checkerKeys: ReadonlyMap<string, KeyObject>, mode: EvidenceMode): boolean {
+export function verifyAttestation(capsule: Capsule, attestation: Attestation, checkerKeys: ReadonlyMap<string, KeyObject>, mode: EvidenceMode): boolean {
   try { if (!attestation || attestation.capsule_digest !== capsuleDigest(capsule) || attestation.evidence_mode !== mode || !Number.isSafeInteger(attestation.cases_total) || attestation.cases_total < 1 || attestation.cases_passed !== attestation.cases_total) return false; const key = checkerKeys.get(attestation.checker_id); if (!key || attestation.checker_id === capsule.integrity.key_id) return false; const { signature, ...payload } = attestation; return verify(null, Buffer.from(canonical(payload)), key, Buffer.from(signature, 'base64')); } catch { return false; }
 }
 interface StoredItem { capsule: Capsule; attestation: Attestation; status: 'active' | 'revoked'; reason?: string }

@@ -5,7 +5,7 @@ import {publicProcedurePrompt,parseProposal} from '../src/proposal.mts';
 import {runDemo} from '../src/demo.mts';
 
 const [action,id,directoryArg,totalArg,requestArg]=process.argv.slice(2);
-if(!['request','reconcile'].includes(action)||!id||!directoryArg||!totalArg)throw Error('Usage: node scripts/live.mjs request|reconcile ID JOURNAL_DIR TOTAL_MICRO_USDC [REQUEST_MICRO_USDC]');
+if(!['request','reconcile'].includes(action)||!id||!directoryArg||!totalArg)throw Error('Usage: node scripts/live.mts request|reconcile ID JOURNAL_DIR TOTAL_MICRO_USDC [REQUEST_MICRO_USDC]');
 const directory=resolve(directoryArg);
 const journal=new PurchaseJournal({directory,totalMicroUsdc:Number(totalArg),apiKey:process.env.TELEGRAPH_API_KEY});
 const message=publicProcedurePrompt()+' Task: export every full inventory record whose category equals input.category, without losses or duplicates, for a snapshot-stable API with unknown page count and opaque cursors';
