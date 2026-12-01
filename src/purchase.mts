@@ -6,15 +6,27 @@ import {createHash} from 'node:crypto';
 const BASE='https://backend.telegraphprotocol.com';
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
 
-export interface JobResponse {status:'running'|'complete'|'partial'|'failed'|'unsupported';jobId?:string;answer?:string;costUsd?:number|null}
+export interface JobResponse {status:'running'|'complete'|'partial'|'failed'|'unsupported';jobId?:string;answer?:string;costUsd?:number|null;reason?:string|null}
 export interface PurchaseOperation {id:string;requestHash:string;reserved:number;state:'unknown'|'running'|'delivered';created_at:string;http_status?:number;jobId?:string;response?:JobResponse}
 type JournalState=Record<string,PurchaseOperation>;
-function parseJob(value:unknown):JobResponse {
- if(!isRecord(value)||!['running','complete','partial','failed','unsupported'].includes(String(value.status)))throw Error('Unrecognized job response');
+function parseJob(value:unknown,expectedJobId?:string):JobResponse {
+ if(!isRecord(value)||!['running','complete','completed','partial','failed','unsupported'].includes(String(value.status)))throw Error('Unrecognized job response');
  if(value.jobId!==undefined&&(typeof value.jobId!=='string'||!/^[a-zA-Z0-9-]+$/.test(value.jobId)))throw Error('Invalid job id');
+ if(value.id!==undefined&&(typeof value.id!=='string'||!/^[a-zA-Z0-9-]+$/.test(value.id)))throw Error('Invalid job id');
+ if(value.id!==undefined&&value.jobId!==undefined&&value.id!==value.jobId)throw Error('Mismatched job id');
+ const jobId=typeof value.jobId==='string'?value.jobId:typeof value.id==='string'?value.id:undefined;
+ if(expectedJobId!==undefined) {
+  const returnedIds=[value.id,value.jobId].filter((candidate):candidate is string=>typeof candidate==='string');
+  if(returnedIds.length===0||returnedIds.some(candidate=>candidate!==expectedJobId))throw Error('Mismatched job id');
+ }
+ if(value.status==='completed'&&value.outcome!=='complete')throw Error('Unrecognized completed job outcome');
+ if(value.status==='failed'&&value.outcome!==undefined&&value.outcome!=='failed')throw Error('Inconsistent failed job outcome');
+ if((value.status==='complete'||value.status==='completed')&&value.outcome!==undefined&&value.outcome!=='complete')throw Error('Inconsistent completed job outcome');
  if(value.answer!==undefined&&typeof value.answer!=='string')throw Error('Invalid answer');
  if(value.costUsd!==undefined&&value.costUsd!==null&&(typeof value.costUsd!=='number'||!Number.isFinite(value.costUsd)||value.costUsd<0))throw Error('Invalid reported cost');
- return value as unknown as JobResponse;
+ if(value.reason!==undefined&&value.reason!==null&&typeof value.reason!=='string')throw Error('Invalid job reason');
+ const status=value.status==='completed'?'complete':value.status as JobResponse['status'];
+ return {status,...(jobId===undefined?{}:{jobId}),...(value.answer===undefined?{}:{answer:value.answer as string}),...(value.costUsd===undefined?{}:{costUsd:value.costUsd as number|null}),...(value.reason===undefined?{}:{reason:value.reason as string|null})};
 }
 function parseState(value:unknown):JournalState {
  if(!isRecord(value))throw Error('Invalid journal');
@@ -73,7 +85,7 @@ export class PurchaseJournal {
    if(!op.jobId||op.state==='delivered')return op;
    const response=await this.fetch(BASE+'/agent/jobs/'+encodeURIComponent(op.jobId),{redirect:'error',headers:{authorization:`Bearer ${this.key}`},signal:AbortSignal.timeout(20000)});
    if(!response.ok)throw Error('Job reconciliation failed');
-   const body=parseJob(await response.json());op.response=body;op.state=body.status==='running'?'running':'delivered';
+   const body=parseJob(await response.json(),op.jobId);op.response=body;op.state=body.status==='running'?'running':'delivered';
    await this.save(state);return structuredClone(op);
   });
  }
