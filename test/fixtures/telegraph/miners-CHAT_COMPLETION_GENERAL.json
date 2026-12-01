@@ -1,0 +1,149 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/api/miners?intent=CHAT_COMPLETION_GENERAL&limit=50",
+  "retrieved_at": "2026-12-01T17:05:33.423Z",
+  "http_status": 200,
+  "raw_sha256": "4e85b3e78b1e01f275e7c376e700856355ce6f9429351c2a7f5ab23a27aaa892",
+  "raw_bytes": 368049,
+  "body": [
+    {
+      "id": "9002",
+      "slug": "txlens",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "20260828",
+      "slug": "a1-preflight",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "302",
+      "slug": "chainsight-oracle",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "4433",
+      "slug": "livecert",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "501",
+      "slug": "sentinel-risk-oracle",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "83159274",
+      "slug": "telegraph-intent-miner",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "1900999000",
+      "slug": "referenceforge-numeric",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164007",
+      "slug": "chat-crossref",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "901",
+      "slug": "groq-llama31-instant-miner",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "20261130",
+      "slug": "openai",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164004",
+      "slug": "chat-bbc",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164003",
+      "slug": "chat-hn-best",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164005",
+      "slug": "chat-bbc-tech",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164006",
+      "slug": "chat-openalex",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164008",
+      "slug": "chat-zenodo",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164010",
+      "slug": "chat-court",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164001",
+      "slug": "chat-hn",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164002",
+      "slug": "chat-hn-ask",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "164009",
+      "slug": "chat-httpbin",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "202611202",
+      "slug": "zkasuran-s2-chat",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    }
+  ]
+}

@@ -1,0 +1,1102 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/engine/v1/intents",
+  "retrieved_at": "2026-12-01T17:05:26.364Z",
+  "http_status": 200,
+  "raw_sha256": "bf11be536e6ec8e8658dbe0c045316a2e0c80f0844da3888364a6588f08e39d5",
+  "raw_bytes": 106536,
+  "body": {
+    "count": 136,
+    "canonical_on_chain": 136,
+    "with_miners": 136,
+    "intents": [
+      {
+        "intent_name": "ACADEMIC_SEARCH_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "ACADEMIC_SEARCH"
+      },
+      {
+        "intent_name": "AGENT_TASK_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "AGENT_TASK"
+      },
+      {
+        "intent_name": "AIR_QUALITY_INDEX_GENERAL",
+        "miner_count": 24,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "AIR_QUALITY_INDEX"
+      },
+      {
+        "intent_name": "AI_TEXT_DETECTION_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "AI_TEXT_DETECTION"
+      },
+      {
+        "intent_name": "API_HEALTH_CHECK_GENERAL",
+        "miner_count": 21,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "API_HEALTH_CHECK"
+      },
+      {
+        "intent_name": "ASSET_RESERVE_ATTESTATION_GENERAL",
+        "miner_count": 25,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "ASSET_RESERVE_ATTESTATION"
+      },
+      {
+        "intent_name": "B2B_IDENTITY_ENRICHMENT_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "B2B_IDENTITY_ENRICHMENT"
+      },
+      {
+        "intent_name": "CARRIER_SERVICEABILITY_GENERAL",
+        "miner_count": 29,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CARRIER_SERVICEABILITY"
+      },
+      {
+        "intent_name": "CHATBOT_CONVERSATION_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "CHATBOT_CONVERSATION"
+      },
+      {
+        "intent_name": "CHAT_COMPLETION_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CHAT_COMPLETION"
+      },
+      {
+        "intent_name": "CLOUD_RESOURCE_USAGE_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "CLOUD_RESOURCE_USAGE"
+      },
+      {
+        "intent_name": "CODE_GENERATION_GENERAL",
+        "miner_count": 14,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "CODE_GENERATION"
+      },
+      {
+        "intent_name": "CODE_PATCH_VERIFY_GENERAL",
+        "miner_count": 25,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CODE_PATCH_VERIFY"
+      },
+      {
+        "intent_name": "CODE_REVIEW_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CODE_REVIEW"
+      },
+      {
+        "intent_name": "COMMERCE_PURCHASE_VERIFY_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "COMMERCE_PURCHASE_VERIFY"
+      },
+      {
+        "intent_name": "CONTENT_EXTRACTION_GENERAL",
+        "miner_count": 22,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CONTENT_EXTRACTION"
+      },
+      {
+        "intent_name": "CONTENT_MODERATION_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CONTENT_MODERATION"
+      },
+      {
+        "intent_name": "CONTENT_VERIFICATION_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CONTENT_VERIFICATION"
+      },
+      {
+        "intent_name": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CONTRACT_OBLIGATION_AUDIT"
+      },
+      {
+        "intent_name": "CORPORATE_REGISTRY_LOOKUP_GENERAL",
+        "miner_count": 29,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CORPORATE_REGISTRY_LOOKUP"
+      },
+      {
+        "intent_name": "CREDIT_SCORE_VERIFY_GENERAL",
+        "miner_count": 13,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "CREDIT_SCORE_VERIFY"
+      },
+      {
+        "intent_name": "CROSS_CHAIN_STATE_VERIFY_GENERAL",
+        "miner_count": 30,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CROSS_CHAIN_STATE_VERIFY"
+      },
+      {
+        "intent_name": "CRYPTO_PRICE_USD",
+        "miner_count": 65,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "deterministic",
+        "family": "CRYPTO_PRICE"
+      },
+      {
+        "intent_name": "CRYPTO_TRANSFER_VERIFY_GENERAL",
+        "miner_count": 26,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "CRYPTO_TRANSFER_VERIFY"
+      },
+      {
+        "intent_name": "CRYPTO_YIELD_RATE_GENERAL",
+        "miner_count": 30,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CRYPTO_YIELD_RATE"
+      },
+      {
+        "intent_name": "CURRENCY_EXCHANGE_CONVERT",
+        "miner_count": 28,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "deterministic",
+        "family": "CURRENCY_EXCHANGE"
+      },
+      {
+        "intent_name": "CUSTOMER_TICKET_RESOLUTION_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "CUSTOMER_TICKET_RESOLUTION"
+      },
+      {
+        "intent_name": "CVE_LOOKUP_CVSS",
+        "miner_count": 26,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "hybrid",
+        "family": "CVE_LOOKUP"
+      },
+      {
+        "intent_name": "DATACENTER_TELEMETRY_VERIFY_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "DATACENTER_TELEMETRY_VERIFY"
+      },
+      {
+        "intent_name": "DEEPFAKE_DETECTION_GENERAL",
+        "miner_count": 14,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "DEEPFAKE_DETECTION"
+      },
+      {
+        "intent_name": "DELIVERY_WINDOW_VERIFY_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "DELIVERY_WINDOW_VERIFY"
+      },
+      {
+        "intent_name": "DNS_RECORD_LOOKUP_GENERAL",
+        "miner_count": 29,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "DNS_RECORD_LOOKUP"
+      },
+      {
+        "intent_name": "DOCUMENT_AUTHENTICITY_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "DOCUMENT_AUTHENTICITY"
+      },
+      {
+        "intent_name": "EMAIL_SECURITY_GENERAL",
+        "miner_count": 22,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "EMAIL_SECURITY"
+      },
+      {
+        "intent_name": "EMBEDDING_GENERATION_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "EMBEDDING_GENERATION"
+      },
+      {
+        "intent_name": "ENTITY_EXTRACTION_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "ENTITY_EXTRACTION"
+      },
+      {
+        "intent_name": "EVENT_OUTCOME_RESOLUTION_GENERAL",
+        "miner_count": 42,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "EVENT_OUTCOME_RESOLUTION"
+      },
+      {
+        "intent_name": "FACT_CHECK_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "FACT_CHECK"
+      },
+      {
+        "intent_name": "FARE_RULE_VERIFY_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "FARE_RULE_VERIFY"
+      },
+      {
+        "intent_name": "FINANCIAL_DATA_GENERAL",
+        "miner_count": 24,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "FINANCIAL_DATA"
+      },
+      {
+        "intent_name": "FLIGHT_AVAILABILITY_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "FLIGHT_AVAILABILITY"
+      },
+      {
+        "intent_name": "FRAUD_DETECTION_GENERAL",
+        "miner_count": 31,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "FRAUD_DETECTION"
+      },
+      {
+        "intent_name": "FRAUD_RISK_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "FRAUD_RISK"
+      },
+      {
+        "intent_name": "FX_NOW_CAD",
+        "miner_count": 28,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "deterministic",
+        "family": "FX_NOW"
+      },
+      {
+        "intent_name": "FX_NOW_EUR",
+        "miner_count": 28,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "deterministic",
+        "family": "FX_NOW"
+      },
+      {
+        "intent_name": "FX_NOW_SEK",
+        "miner_count": 28,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "deterministic",
+        "family": "FX_NOW"
+      },
+      {
+        "intent_name": "GAME_RESULT_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "GAME_RESULT"
+      },
+      {
+        "intent_name": "GAS_PRICE_GENERAL",
+        "miner_count": 35,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "GAS_PRICE"
+      },
+      {
+        "intent_name": "GRAMMAR_SPELL_CHECK_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "GRAMMAR_SPELL_CHECK"
+      },
+      {
+        "intent_name": "GRID_POWER_PRICE_GENERAL",
+        "miner_count": 41,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "GRID_POWER_PRICE"
+      },
+      {
+        "intent_name": "HOTEL_AVAILABILITY_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "HOTEL_AVAILABILITY"
+      },
+      {
+        "intent_name": "IMAGE_CAPTIONING_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "IMAGE_CAPTIONING"
+      },
+      {
+        "intent_name": "IMAGE_VERIFICATION_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "IMAGE_VERIFICATION"
+      },
+      {
+        "intent_name": "INVOICE_LEDGER_RECONCILE_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "INVOICE_LEDGER_RECONCILE"
+      },
+      {
+        "intent_name": "IP_GEOLOCATION_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "IP_GEOLOCATION"
+      },
+      {
+        "intent_name": "KEYWORD_EXTRACTION_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "KEYWORD_EXTRACTION"
+      },
+      {
+        "intent_name": "KYC_BIOMETRIC_LIVENESS_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "KYC_BIOMETRIC_LIVENESS"
+      },
+      {
+        "intent_name": "LANGUAGE_GENERATION_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "LANGUAGE_GENERATION"
+      },
+      {
+        "intent_name": "LANGUAGE_TRANSLATION_GENERAL",
+        "miner_count": 27,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "LANGUAGE_TRANSLATION"
+      },
+      {
+        "intent_name": "LIQUIDITY_DEPTH_VERIFY_GENERAL",
+        "miner_count": 48,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "LIQUIDITY_DEPTH_VERIFY"
+      },
+      {
+        "intent_name": "LIVE_PORT_CONGESTION_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "LIVE_PORT_CONGESTION"
+      },
+      {
+        "intent_name": "LIVE_SHELF_PRICE_GENERAL",
+        "miner_count": 27,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "LIVE_SHELF_PRICE"
+      },
+      {
+        "intent_name": "LLM_OUTPUT_EVALUATION_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "LLM_OUTPUT_EVALUATION"
+      },
+      {
+        "intent_name": "LOAN_INTEREST_RATE_QUOTE_GENERAL",
+        "miner_count": 26,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "LOAN_INTEREST_RATE_QUOTE"
+      },
+      {
+        "intent_name": "MACRO_ECONOMIC_INDICATOR_GENERAL",
+        "miner_count": 31,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "MACRO_ECONOMIC_INDICATOR"
+      },
+      {
+        "intent_name": "MALWARE_DETECTION_HASH",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "hybrid",
+        "family": "MALWARE_DETECTION"
+      },
+      {
+        "intent_name": "MEDIA_AUTHENTICITY_CHECK_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "MEDIA_AUTHENTICITY_CHECK"
+      },
+      {
+        "intent_name": "MEDIA_FORENSIC_VERIFY_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "MEDIA_FORENSIC_VERIFY"
+      },
+      {
+        "intent_name": "MINING_HASHPRICE_VERIFY_GENERAL",
+        "miner_count": 31,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "MINING_HASHPRICE_VERIFY"
+      },
+      {
+        "intent_name": "NEWS_HEADLINES_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "NEWS_HEADLINES"
+      },
+      {
+        "intent_name": "NEWS_SEARCH_GENERAL",
+        "miner_count": 21,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "NEWS_SEARCH"
+      },
+      {
+        "intent_name": "ONCHAIN_METRIC_VERIFY_GENERAL",
+        "miner_count": 46,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "ONCHAIN_METRIC_VERIFY"
+      },
+      {
+        "intent_name": "ONCHAIN_TX_LOOKUP_GENERAL",
+        "miner_count": 33,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "ONCHAIN_TX_LOOKUP"
+      },
+      {
+        "intent_name": "OPTIMAL_EXECUTION_ROUTE_GENERAL",
+        "miner_count": 45,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "OPTIMAL_EXECUTION_ROUTE"
+      },
+      {
+        "intent_name": "PACKAGE_STATUS_GENERAL",
+        "miner_count": 14,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "PACKAGE_STATUS"
+      },
+      {
+        "intent_name": "PAYMENT_METHOD_VERIFY_GENERAL",
+        "miner_count": 23,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "PAYMENT_METHOD_VERIFY"
+      },
+      {
+        "intent_name": "PLAGIARISM_DETECTION_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "PLAGIARISM_DETECTION"
+      },
+      {
+        "intent_name": "PORT_SCAN_AUDIT_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "PORT_SCAN_AUDIT"
+      },
+      {
+        "intent_name": "PRODUCT_AUTHENTICITY_GENERAL",
+        "miner_count": 13,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "PRODUCT_AUTHENTICITY"
+      },
+      {
+        "intent_name": "PURCHASE_ORDER_VERIFY_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "PURCHASE_ORDER_VERIFY"
+      },
+      {
+        "intent_name": "QUESTION_ANSWERING_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "QUESTION_ANSWERING"
+      },
+      {
+        "intent_name": "REGRESSION_VERIFY_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "REGRESSION_VERIFY"
+      },
+      {
+        "intent_name": "REGULATORY_FILING_MONITOR_GENERAL",
+        "miner_count": 26,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "REGULATORY_FILING_MONITOR"
+      },
+      {
+        "intent_name": "RESEARCH_QUERY_GENERAL",
+        "miner_count": 33,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "RESEARCH_QUERY"
+      },
+      {
+        "intent_name": "RESEARCH_SYNTHESIS_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "RESEARCH_SYNTHESIS"
+      },
+      {
+        "intent_name": "RETURN_POLICY_VERIFY_GENERAL",
+        "miner_count": 22,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "RETURN_POLICY_VERIFY"
+      },
+      {
+        "intent_name": "ROUTE_ETA_GENERAL",
+        "miner_count": 21,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "ROUTE_ETA"
+      },
+      {
+        "intent_name": "SANCTIONS_SCREENING_MATCH_GENERAL",
+        "miner_count": 33,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SANCTIONS_SCREENING_MATCH"
+      },
+      {
+        "intent_name": "SATELLITE_IMAGERY_ANALYSIS_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SATELLITE_IMAGERY_ANALYSIS"
+      },
+      {
+        "intent_name": "SECURITY_REVIEW_GENERAL",
+        "miner_count": 37,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SECURITY_REVIEW"
+      },
+      {
+        "intent_name": "SEMANTIC_SIMILARITY_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "SEMANTIC_SIMILARITY"
+      },
+      {
+        "intent_name": "SENSOR_TELEMETRY_VERIFY_GENERAL",
+        "miner_count": 25,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SENSOR_TELEMETRY_VERIFY"
+      },
+      {
+        "intent_name": "SENTIMENT_ANALYSIS_GENERAL",
+        "miner_count": 22,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SENTIMENT_ANALYSIS"
+      },
+      {
+        "intent_name": "SERVER_UPTIME_MONITOR_GENERAL",
+        "miner_count": 23,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "SERVER_UPTIME_MONITOR"
+      },
+      {
+        "intent_name": "SHIPMENT_DELAY_RISK_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SHIPMENT_DELAY_RISK"
+      },
+      {
+        "intent_name": "SHIP_RATE_ETA_GENERAL",
+        "miner_count": 21,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SHIP_RATE_ETA"
+      },
+      {
+        "intent_name": "SKU_IN_STOCK_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SKU_IN_STOCK"
+      },
+      {
+        "intent_name": "SLA_COMPLIANCE_GENERAL",
+        "miner_count": 24,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SLA_COMPLIANCE"
+      },
+      {
+        "intent_name": "SMART_CONTRACT_AUDIT_GENERAL",
+        "miner_count": 21,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "SMART_CONTRACT_AUDIT"
+      },
+      {
+        "intent_name": "SOCIAL_BOT_DETECTION_GENERAL",
+        "miner_count": 18,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SOCIAL_BOT_DETECTION"
+      },
+      {
+        "intent_name": "SPEECH_TO_TEXT_GENERAL",
+        "miner_count": 14,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "SPEECH_TO_TEXT"
+      },
+      {
+        "intent_name": "SPORTS_SCORE_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "SPORTS_SCORE"
+      },
+      {
+        "intent_name": "SSL_VERIFICATION_CERT",
+        "miner_count": 29,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "deterministic",
+        "family": "SSL_VERIFICATION"
+      },
+      {
+        "intent_name": "STOCK_PRICE_US_EQUITY",
+        "miner_count": 30,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "deterministic",
+        "family": "STOCK_PRICE"
+      },
+      {
+        "intent_name": "STORM_ALERT_GENERAL",
+        "miner_count": 22,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "STORM_ALERT"
+      },
+      {
+        "intent_name": "TASK_COMPLETION_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TASK_COMPLETION"
+      },
+      {
+        "intent_name": "TASK_EXECUTION_QUALITY_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TASK_EXECUTION_QUALITY"
+      },
+      {
+        "intent_name": "TELEGRAPH_KNOWLEDGE_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TELEGRAPH_KNOWLEDGE"
+      },
+      {
+        "intent_name": "TEXT_AUTHENTICITY_CHECK_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TEXT_AUTHENTICITY_CHECK"
+      },
+      {
+        "intent_name": "TEXT_CLASSIFICATION_GENERAL",
+        "miner_count": 22,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TEXT_CLASSIFICATION"
+      },
+      {
+        "intent_name": "TEXT_GENERATION_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TEXT_GENERATION"
+      },
+      {
+        "intent_name": "TEXT_SUMMARIZATION_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "TEXT_SUMMARIZATION"
+      },
+      {
+        "intent_name": "TEXT_TO_SPEECH_GENERAL",
+        "miner_count": 16,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "TEXT_TO_SPEECH"
+      },
+      {
+        "intent_name": "THREAT_INTELLIGENCE_INDICATOR",
+        "miner_count": 23,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "hybrid",
+        "family": "THREAT_INTELLIGENCE"
+      },
+      {
+        "intent_name": "THREAT_IP_REPUTATION_GENERAL",
+        "miner_count": 25,
+        "canonical": true,
+        "lifecycle_state": "registered",
+        "class": "judgment",
+        "family": "THREAT_IP_REPUTATION"
+      },
+      {
+        "intent_name": "TOKEN_HOLDER_COUNT_GENERAL",
+        "miner_count": 25,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TOKEN_HOLDER_COUNT"
+      },
+      {
+        "intent_name": "TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL",
+        "miner_count": 31,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TOKEN_TOTAL_SUPPLY_VERIFY"
+      },
+      {
+        "intent_name": "TRANSACTION_RISK_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TRANSACTION_RISK"
+      },
+      {
+        "intent_name": "TRAVEL_DISRUPTION_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TRAVEL_DISRUPTION"
+      },
+      {
+        "intent_name": "TRAVEL_TRANSIT_LOCK_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TRAVEL_TRANSIT_LOCK"
+      },
+      {
+        "intent_name": "TVL_LOOKUP_GENERAL",
+        "miner_count": 27,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TVL_LOOKUP"
+      },
+      {
+        "intent_name": "TWITTER_SEARCH_GENERAL",
+        "miner_count": 13,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "TWITTER_SEARCH"
+      },
+      {
+        "intent_name": "URL_SAFE_GENERAL",
+        "miner_count": 21,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "URL_SAFE"
+      },
+      {
+        "intent_name": "URL_SCAN_VERDICT",
+        "miner_count": 24,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "hybrid",
+        "family": "URL_SCAN"
+      },
+      {
+        "intent_name": "VALIDATOR_PERFORMANCE_VERIFY_GENERAL",
+        "miner_count": 25,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "VALIDATOR_PERFORMANCE_VERIFY"
+      },
+      {
+        "intent_name": "VENDOR_VERIFY_GENERAL",
+        "miner_count": 27,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "VENDOR_VERIFY"
+      },
+      {
+        "intent_name": "VESSEL_TELEMETRY_VERIFY_GENERAL",
+        "miner_count": 19,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "VESSEL_TELEMETRY_VERIFY"
+      },
+      {
+        "intent_name": "VIDEO_VERIFICATION_GENERAL",
+        "miner_count": 15,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "VIDEO_VERIFICATION"
+      },
+      {
+        "intent_name": "VULNERABILITY_TRIAGE_GENERAL",
+        "miner_count": 41,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "VULNERABILITY_TRIAGE"
+      },
+      {
+        "intent_name": "WALLET_BALANCE_CHECK_GENERAL",
+        "miner_count": 27,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "WALLET_BALANCE_CHECK"
+      },
+      {
+        "intent_name": "WAREHOUSE_INVENTORY_GENERAL",
+        "miner_count": 17,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "WAREHOUSE_INVENTORY"
+      },
+      {
+        "intent_name": "WASH_TRADING_DETECTION_GENERAL",
+        "miner_count": 20,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "WASH_TRADING_DETECTION"
+      },
+      {
+        "intent_name": "WEATHER_CHECK_TEMPERATURE",
+        "miner_count": 39,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "deterministic",
+        "family": "WEATHER_CHECK"
+      },
+      {
+        "intent_name": "WEATHER_FORECAST_GENERAL",
+        "miner_count": 29,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "WEATHER_FORECAST"
+      },
+      {
+        "intent_name": "WEATHER_FORECAST_VERIFY_GENERAL",
+        "miner_count": 29,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "WEATHER_FORECAST_VERIFY"
+      },
+      {
+        "intent_name": "WEB_SEARCH_GENERAL",
+        "miner_count": 29,
+        "canonical": true,
+        "lifecycle_state": "active",
+        "class": "judgment",
+        "family": "WEB_SEARCH"
+      }
+    ]
+  }
+}

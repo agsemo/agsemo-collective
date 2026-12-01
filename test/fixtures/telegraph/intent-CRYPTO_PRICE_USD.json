@@ -1,0 +1,442 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/engine/v1/intents/CRYPTO_PRICE_USD",
+  "retrieved_at": "2026-12-01T17:05:31.114Z",
+  "http_status": 200,
+  "raw_sha256": "8e665e4cdf18d8a2c78ea777e1043f9abe47d9eb429f2846fffef16a8091b8c9",
+  "raw_bytes": 73977,
+  "body": {
+    "intent_name": "CRYPTO_PRICE_USD",
+    "intent_id": "CRYPTO_PRICE_USD",
+    "class": "deterministic",
+    "family": "CRYPTO_PRICE",
+    "prefix": false,
+    "children": [],
+    "version": 1,
+    "miner_count": 65,
+    "lifecycle_state": "active",
+    "lifecycle_reasons": [],
+    "request": {
+      "params": [
+        {
+          "name": "symbol",
+          "type": "string",
+          "required": true,
+          "description": "Asset symbol, e.g. BTC"
+        }
+      ],
+      "schema_version": 3,
+      "served_by": "CRYPTO_PRICE"
+    },
+    "response": {
+      "fields": [
+        {
+          "name": "price_usd",
+          "description": "Current price of {key}, in US dollars",
+          "type": "number",
+          "unit": "US dollars",
+          "range": [
+            0.000001,
+            10000000
+          ],
+          "scored": true
+        }
+      ],
+      "format_version": 1,
+      "served_by": "CRYPTO_PRICE_USD"
+    },
+    "onchain_ready": true,
+    "onchain_reason": null,
+    "miners": [
+      {
+        "id": "900",
+        "slug": "onchain-intel-miner",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "190206",
+        "slug": "cp-digifinex",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "9002",
+        "slug": "txlens",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190066",
+        "slug": "cp-bitget",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "880401",
+        "slug": "upswing-solsignal-liquidity",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190069",
+        "slug": "cp-coinbase",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "914004",
+        "slug": "nightshift-crypto",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "32001",
+        "slug": "crypto-coingecko",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190076",
+        "slug": "cp-kraken",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "152",
+        "slug": "kriterion-pramagraph",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190067",
+        "slug": "cp-bitstamp",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "4433",
+        "slug": "livecert",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "20260829",
+        "slug": "agentfeed-base-crypto",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190205",
+        "slug": "cp-hitbtc",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "170103",
+        "slug": "crypto-bitfinex",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190173",
+        "slug": "cp-coinlore",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190202",
+        "slug": "cp-phemex",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "32004",
+        "slug": "crypto-binance",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190203",
+        "slug": "cp-xt",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190071",
+        "slug": "cp-cryptocom",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "774921",
+        "slug": "verireceipt",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "8800105",
+        "slug": "0-zk-usd-price",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190064",
+        "slug": "cp-binance",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "32005",
+        "slug": "crypto-bitstamp",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "170102",
+        "slug": "crypto-gate",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "7310099",
+        "slug": "vulnrank-triage",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190068",
+        "slug": "cp-bybit",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "32010",
+        "slug": "crypto-kucoin",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "302",
+        "slug": "chainsight-oracle",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "20260828",
+        "slug": "a1-preflight",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190078",
+        "slug": "cp-mexc",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "501",
+        "slug": "sentinel-risk-oracle",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "42",
+        "slug": "koinmix-crypto-price",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "7710320",
+        "slug": "zk-usd-price",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190174",
+        "slug": "cp-coinpaprika",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190077",
+        "slug": "cp-kucoin",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "32003",
+        "slug": "crypto-kraken",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "6276",
+        "slug": "praman-compliance-miner",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "190074",
+        "slug": "cp-gemini",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "170101",
+        "slug": "crypto-mexc",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "32006",
+        "slug": "crypto-gemini",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190075",
+        "slug": "cp-htx",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "1900999000",
+        "slug": "referenceforge-numeric",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "190209",
+        "slug": "cp-woo",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190204",
+        "slug": "cp-bitrue",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "7311",
+        "slug": "optivis-crypto-price",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190070",
+        "slug": "cp-coingecko",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190212",
+        "slug": "cp-p2pb2b",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "94217604",
+        "slug": "provenance-price",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "9107",
+        "slug": "cryptopulse-multisource-price",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "4283",
+        "slug": "gauge-observed",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "6110114",
+        "slug": "breadwinner-price",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "7310742",
+        "slug": "paydate-solana-pool-depth",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "351",
+        "slug": "alchemy-prices-api",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "170104",
+        "slug": "crypto-bybit",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190211",
+        "slug": "cp-btse",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "190208",
+        "slug": "cp-bitso",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190072",
+        "slug": "cp-defillama",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "83159274",
+        "slug": "telegraph-intent-miner",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "7320",
+        "slug": "finwire-crypto-price",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "170100",
+        "slug": "crypto-htx",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190073",
+        "slug": "cp-gate",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "32002",
+        "slug": "crypto-coinbase",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "7311042",
+        "slug": "argus-strike-price",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "190065",
+        "slug": "cp-bitfinex",
+        "compatible": true,
+        "mapping": "llm"
+      }
+    ]
+  }
+}

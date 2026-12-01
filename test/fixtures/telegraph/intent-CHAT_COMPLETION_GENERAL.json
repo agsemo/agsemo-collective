@@ -1,0 +1,184 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/engine/v1/intents/CHAT_COMPLETION_GENERAL",
+  "retrieved_at": "2026-12-01T17:05:28.134Z",
+  "http_status": 200,
+  "raw_sha256": "fe42516482d787c6f8f0ea1f1f31cb8631c6203f417932256c7d9e08bd9c2b39",
+  "raw_bytes": 36005,
+  "body": {
+    "intent_name": "CHAT_COMPLETION_GENERAL",
+    "intent_id": "CHAT_COMPLETION_GENERAL",
+    "class": "judgment",
+    "family": "CHAT_COMPLETION",
+    "prefix": false,
+    "children": [],
+    "version": 1,
+    "miner_count": 20,
+    "lifecycle_state": "active",
+    "lifecycle_reasons": [],
+    "request": {
+      "params": [
+        {
+          "name": "message",
+          "type": "string",
+          "required": true,
+          "description": "The message or question"
+        }
+      ],
+      "schema_version": 3,
+      "served_by": "CHAT_COMPLETION"
+    },
+    "response": {
+      "fields": [
+        {
+          "name": "reply",
+          "description": "The assistant's reply to the message",
+          "type": "string",
+          "off_chain": true
+        },
+        {
+          "name": "verdict",
+          "description": "For a 'will X happen' question, the verdict word the reply leads with",
+          "type": "enum",
+          "allowed": [
+            "Likely",
+            "Unlikely",
+            "Uncertain"
+          ],
+          "off_chain": true
+        },
+        {
+          "name": "brief",
+          "description": "The answer to the request in one plain sentence of at most 80 characters",
+          "type": "string",
+          "processed": true
+        }
+      ],
+      "format_version": 3,
+      "served_by": "CHAT_COMPLETION"
+    },
+    "onchain_ready": true,
+    "onchain_reason": null,
+    "miners": [
+      {
+        "id": "164010",
+        "slug": "chat-court",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "164001",
+        "slug": "chat-hn",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "302",
+        "slug": "chainsight-oracle",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "20260828",
+        "slug": "a1-preflight",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "164008",
+        "slug": "chat-zenodo",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "501",
+        "slug": "sentinel-risk-oracle",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "164005",
+        "slug": "chat-bbc-tech",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "83159274",
+        "slug": "telegraph-intent-miner",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "1900999000",
+        "slug": "referenceforge-numeric",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "164009",
+        "slug": "chat-httpbin",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "20261130",
+        "slug": "openai",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "164007",
+        "slug": "chat-crossref",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "164006",
+        "slug": "chat-openalex",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "202611202",
+        "slug": "zkasuran-s2-chat",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "164002",
+        "slug": "chat-hn-ask",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "9002",
+        "slug": "txlens",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "164004",
+        "slug": "chat-bbc",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "4433",
+        "slug": "livecert",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "164003",
+        "slug": "chat-hn-best",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "901",
+        "slug": "groq-llama31-instant-miner",
+        "compatible": true,
+        "mapping": "llm"
+      }
+    ]
+  }
+}

@@ -1,0 +1,359 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/api/miners?intent=CRYPTO_PRICE_USD&limit=50",
+  "retrieved_at": "2026-12-01T17:05:36.720Z",
+  "http_status": 200,
+  "raw_sha256": "e7d146d0d4edaafbbc3c4651eaa191f4f8d078fc281ced893dfdae61f136271a",
+  "raw_bytes": 505851,
+  "body": [
+    {
+      "id": "9002",
+      "slug": "txlens",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "20260828",
+      "slug": "a1-preflight",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "302",
+      "slug": "chainsight-oracle",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "4433",
+      "slug": "livecert",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "6276",
+      "slug": "praman-compliance-miner",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "501",
+      "slug": "sentinel-risk-oracle",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190069",
+      "slug": "cp-coinbase",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "774921",
+      "slug": "verireceipt",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "83159274",
+      "slug": "telegraph-intent-miner",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "880401",
+      "slug": "upswing-solsignal-liquidity",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7320",
+      "slug": "finwire-crypto-price",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "32002",
+      "slug": "crypto-coinbase",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "6110114",
+      "slug": "breadwinner-price",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "4283",
+      "slug": "gauge-observed",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7310099",
+      "slug": "vulnrank-triage",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "32003",
+      "slug": "crypto-kraken",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "900",
+      "slug": "onchain-intel-miner",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "1900999000",
+      "slug": "referenceforge-numeric",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190074",
+      "slug": "cp-gemini",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "32005",
+      "slug": "crypto-bitstamp",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "32001",
+      "slug": "crypto-coingecko",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "9107",
+      "slug": "cryptopulse-multisource-price",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "152",
+      "slug": "kriterion-pramagraph",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190070",
+      "slug": "cp-coingecko",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190072",
+      "slug": "cp-defillama",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "914004",
+      "slug": "nightshift-crypto",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7311",
+      "slug": "optivis-crypto-price",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7311042",
+      "slug": "argus-strike-price",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190076",
+      "slug": "cp-kraken",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "170104",
+      "slug": "crypto-bybit",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7710320",
+      "slug": "zk-usd-price",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "32006",
+      "slug": "crypto-gemini",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190209",
+      "slug": "cp-woo",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190203",
+      "slug": "cp-xt",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190211",
+      "slug": "cp-btse",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190075",
+      "slug": "cp-htx",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7310742",
+      "slug": "paydate-solana-pool-depth",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190208",
+      "slug": "cp-bitso",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190077",
+      "slug": "cp-kucoin",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "94217604",
+      "slug": "provenance-price",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "32010",
+      "slug": "crypto-kucoin",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "351",
+      "slug": "alchemy-prices-api",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190064",
+      "slug": "cp-binance",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190174",
+      "slug": "cp-coinpaprika",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "8800105",
+      "slug": "0-zk-usd-price",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190066",
+      "slug": "cp-bitget",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190204",
+      "slug": "cp-bitrue",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190068",
+      "slug": "cp-bybit",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "190078",
+      "slug": "cp-mexc",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "170100",
+      "slug": "crypto-htx",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    }
+  ]
+}

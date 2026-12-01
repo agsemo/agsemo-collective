@@ -1,0 +1,121 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/api/miners?intent=TELEGRAPH_KNOWLEDGE_GENERAL&limit=50",
+  "retrieved_at": "2026-12-01T17:05:35.720Z",
+  "http_status": 200,
+  "raw_sha256": "5e4347883af464eb1f3268a45417085c8071533b64edc464d3f62bb28ae76ecb",
+  "raw_bytes": 287557,
+  "body": [
+    {
+      "id": "9002",
+      "slug": "txlens",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "20260828",
+      "slug": "a1-preflight",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "302",
+      "slug": "chainsight-oracle",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "6276",
+      "slug": "praman-compliance-miner",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "1900999000",
+      "slug": "referenceforge-numeric",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7444",
+      "slug": "assistwire-telegraph-knowledge",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134010",
+      "slug": "tknow-archive",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134005",
+      "slug": "tknow-crossref",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134002",
+      "slug": "tknow-crossref2",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134008",
+      "slug": "tknow-fedreg",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134003",
+      "slug": "tknow-hn",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134007",
+      "slug": "tknow-imf",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134004",
+      "slug": "tknow-openalex",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134001",
+      "slug": "tknow-openalex2",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134006",
+      "slug": "tknow-wb",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "134009",
+      "slug": "tknow-zenodo",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    }
+  ]
+}

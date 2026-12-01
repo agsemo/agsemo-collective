@@ -37,7 +37,8 @@ export class PurchaseJournal {
   try {return await fn();}finally{await lock.close();const {unlink}=await import('node:fs/promises');await unlink(join(this.directory,'lock'));}
  }
  private async read():Promise<JournalState>{try{return parseState(JSON.parse(await readFile(join(this.directory,'operations.json'),'utf8')));}catch(e){if(isRecord(e)&&e.code==='ENOENT')return {};throw e;}}
- private async save(state:JournalState):Promise<void>{const file=join(this.directory,'operations.json');const handle=await open(file+'.tmp','w',0o600);try{await handle.writeFile(JSON.stringify(state,null,2));await handle.sync();}finally{await handle.close();}await rename(file+'.tmp',file);const dir=await open(this.directory,'r');try{await dir.sync();}finally{await dir.close();}}
+ private async save(state:JournalState):Promise<void>{const file=join(this.directory,'operations.json');const handle=await open(file+'.tmp','w',0o600);try{await handle.writeFile(JSON.stringify(state,null,2));await handle.sync();}finally{await handle.close();}await rename(file+'.tmp',file);if(process.platform==='win32')return; // Windows cannot fsync a directory handle
+  const dir=await open(this.directory,'r');try{await dir.sync();}finally{await dir.close();}}
  async perform({id,message,maxMicroUsdc}:{id:string;message:string;maxMicroUsdc:number}):Promise<PurchaseOperation> {
   if(!this.key)throw Error('TELEGRAPH_API_KEY required');
   if(['__proto__','constructor','prototype'].includes(id)||!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw Error('Invalid operation id');

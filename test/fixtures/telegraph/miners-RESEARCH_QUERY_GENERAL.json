@@ -1,0 +1,240 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/api/miners?intent=RESEARCH_QUERY_GENERAL&limit=50",
+  "retrieved_at": "2026-12-01T17:05:35.063Z",
+  "http_status": 200,
+  "raw_sha256": "b2351027030018b4694f756d1017e7603070b27b544e289b84f22833edce5619",
+  "raw_bytes": 418639,
+  "body": [
+    {
+      "id": "9002",
+      "slug": "txlens",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "20260828",
+      "slug": "a1-preflight",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "302",
+      "slug": "chainsight-oracle",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "4433",
+      "slug": "livecert",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "6276",
+      "slug": "praman-compliance-miner",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "501",
+      "slug": "sentinel-risk-oracle",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "83159274",
+      "slug": "telegraph-intent-miner",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7310050",
+      "slug": "goldrush-qld-history",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "1900999000",
+      "slug": "referenceforge-numeric",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "152",
+      "slug": "kriterion-pramagraph",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "64176",
+      "slug": "oathcast-qld-gold",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130003",
+      "slug": "rq-crossref",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130009",
+      "slug": "rq-fedreg",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "78326820",
+      "slug": "zk-scholar-bound",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "78326818",
+      "slug": "zk-scholar-counts",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "23",
+      "slug": "community-memory",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "91001",
+      "slug": "sarzops-transaction-risk",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "914016",
+      "slug": "nightshift-research",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130010",
+      "slug": "rq-hn",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130008",
+      "slug": "rq-court",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130006",
+      "slug": "rq-imf",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130001",
+      "slug": "rq-openalex",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130002",
+      "slug": "rq-openalex-a",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130007",
+      "slug": "rq-openalex-s",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130005",
+      "slug": "rq-wb",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "130004",
+      "slug": "rq-zenodo",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7326",
+      "slug": "scholarwire-research-query",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "78326819",
+      "slug": "zk-scholar-links",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "78326815",
+      "slug": "zk-scholar-metrics",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "78326816",
+      "slug": "zk-scholar-position",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "78326817",
+      "slug": "zk-scholar-refs",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "77326",
+      "slug": "zk-scholar-rq",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "783267",
+      "slug": "zk-scholar-rqg",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/engine/v1/intents/QUESTION_ANSWERING_GENERAL",
+  "retrieved_at": "2026-12-01T17:05:27.553Z",
+  "http_status": 200,
+  "raw_sha256": "1b5e959b3bd0311e6b0b73e75af6a7a3ef276a0c47626926eb702498ad607e37",
+  "raw_bytes": 26038,
+  "body": {
+    "intent_name": "QUESTION_ANSWERING_GENERAL",
+    "intent_id": "QUESTION_ANSWERING_GENERAL",
+    "class": "judgment",
+    "family": "QUESTION_ANSWERING",
+    "prefix": false,
+    "children": [],
+    "version": 1,
+    "miner_count": 17,
+    "lifecycle_state": "registered",
+    "lifecycle_reasons": [
+      "output schema: it has no response format, its own or its family's",
+      "input schema: no response format declares inputs, its own or its family's"
+    ],
+    "request": null,
+    "response": null,
+    "onchain_ready": false,
+    "onchain_reason": "the intent has no response format",
+    "miners": [
+      {
+        "id": "4433",
+        "slug": "livecert",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "9002",
+        "slug": "txlens",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "7310082",
+        "slug": "zk-qa-claims",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "148001",
+        "slug": "qa-openalex",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "148004",
+        "slug": "qa-hn-ask",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "148005",
+        "slug": "qa-hn-item",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "780019",
+        "slug": "zk-qa-source",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "302",
+        "slug": "chainsight-oracle",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "20260828",
+        "slug": "a1-preflight",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "148007",
+        "slug": "qa-wb",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "148008",
+        "slug": "qa-imf",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "148002",
+        "slug": "qa-crossref",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "148006",
+        "slug": "qa-bbc",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "780031",
+        "slug": "zk-qa-proof",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "1900999019",
+        "slug": "textwire-question-answering",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "7314",
+        "slug": "package-release-intel",
+        "compatible": true,
+        "mapping": "none"
+      },
+      {
+        "id": "148010",
+        "slug": "qa-hn-best",
+        "compatible": true,
+        "mapping": "none"
+      }
+    ]
+  }
+}

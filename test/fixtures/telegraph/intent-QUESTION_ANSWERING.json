@@ -1,0 +1,26 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/engine/v1/intents/QUESTION_ANSWERING",
+  "retrieved_at": "2026-12-01T17:05:26.962Z",
+  "http_status": 200,
+  "raw_sha256": "f5e3cf65ef56385b2837ceb036dd6ac4b1980afe4fa4327cc69c0bce212edd32",
+  "raw_bytes": 1900,
+  "body": {
+    "intent_name": "QUESTION_ANSWERING",
+    "intent_id": "QUESTION_ANSWERING",
+    "class": "judgment",
+    "family": "QUESTION_ANSWERING",
+    "prefix": true,
+    "children": [
+      "QUESTION_ANSWERING_GENERAL"
+    ],
+    "version": null,
+    "miner_count": 0,
+    "lifecycle_state": null,
+    "lifecycle_reasons": [],
+    "request": null,
+    "response": null,
+    "onchain_ready": false,
+    "onchain_reason": "the intent has no response format",
+    "miners": []
+  }
+}
