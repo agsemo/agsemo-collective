@@ -100,6 +100,29 @@ The Telegraph module contains discovery and budget primitives, a live paid reque
 
 The HTTP server binds to loopback by default and exposes only the synthetic demonstration, do not expose it as a production service
 
+## Autonomous acquisition
+
+One command lets the selection policy decide, makes at most one capped purchase, waits for the answer, verifies the procedure and passes it from A to B on changed data
+
+```sh
+node scripts/autonomous.mts run trial-2 /tmp/collective-journal TOTAL_MICRO_USDC REQUEST_MICRO_USDC
+node scripts/autonomous.mts run trial-2 /tmp/collective-journal TOTAL_MICRO_USDC REQUEST_MICRO_USDC --network=testnet --confirm-spend
+```
+
+The first command only prints the decision, it needs no key and writes nothing, the second can spend and requires `TELEGRAPH_API_KEY`, the operator chooses the budget and approves spending with `--confirm-spend`
+
+`COLLECTIVE_KILL_SWITCH=1` blocks the purchase, `--network=testnet` is a label supplied by the operator and does not select a network
+
+The request uses a flat format with one instruction per line, `--format=json` selects the earlier JSON format, invalid answers are rejected and never repaired
+
+If an answer is still pending, run the same command again with the same ID, the existing job is checked with GET requests only, an operation without a job ID stays unresolved and is never bought again
+
+`used_purchased_content` is true only when the delivered procedure passes every check, after a rejection the built-in procedure runs as a separate control and does not count as use
+
+These paths are tested with a simulated provider, this command has not made a live purchase yet
+
+`node scripts/export-purchase.mts ID JOURNAL_DIR OUTPUT_FILE [NETWORK_LABEL]` exports a sanitized journal record offline, read the file before sharing it
+
 ## Live procedure proposal
 
 The [Anjoman API key flow](https://anjoman.ai/docs/using/api-keys) supports a per-message spending cap, configure `TELEGRAPH_API_KEY` in the local environment and keep the journal outside the repository
