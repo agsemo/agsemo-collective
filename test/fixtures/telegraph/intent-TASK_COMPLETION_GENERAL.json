@@ -1,0 +1,172 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/engine/v1/intents/TASK_COMPLETION_GENERAL",
+  "retrieved_at": "2026-12-01T17:05:28.727Z",
+  "http_status": 200,
+  "raw_sha256": "845d0401b226967d08b6197a75bc3cefb00bde6d6b6b33a38edd210f5d39234f",
+  "raw_bytes": 22624,
+  "body": {
+    "intent_name": "TASK_COMPLETION_GENERAL",
+    "intent_id": "TASK_COMPLETION_GENERAL",
+    "class": "judgment",
+    "family": "TASK_COMPLETION",
+    "prefix": false,
+    "children": [],
+    "version": 1,
+    "miner_count": 17,
+    "lifecycle_state": "active",
+    "lifecycle_reasons": [],
+    "request": {
+      "params": [
+        {
+          "name": "task",
+          "type": "string",
+          "required": true,
+          "description": "The task to complete"
+        }
+      ],
+      "schema_version": 3,
+      "served_by": "TASK_COMPLETION"
+    },
+    "response": {
+      "fields": [
+        {
+          "name": "result",
+          "description": "The completed task's output",
+          "type": "string",
+          "off_chain": true
+        },
+        {
+          "name": "status",
+          "description": "Whether the task was completed",
+          "type": "enum",
+          "allowed": [
+            "completed",
+            "partially_completed",
+            "failed"
+          ],
+          "processed": true
+        },
+        {
+          "name": "steps",
+          "description": "The steps taken, in order",
+          "type": "list",
+          "off_chain": true
+        },
+        {
+          "name": "brief",
+          "description": "The outcome in one plain sentence of at most 80 characters",
+          "type": "string",
+          "processed": true
+        }
+      ],
+      "format_version": 3,
+      "served_by": "TASK_COMPLETION"
+    },
+    "onchain_ready": true,
+    "onchain_reason": null,
+    "miners": [
+      {
+        "id": "133004",
+        "slug": "tcomp-npm",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "9002",
+        "slug": "txlens",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "133006",
+        "slug": "tcomp-httpbin",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "133002",
+        "slug": "tcomp-gh-compare",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "7427",
+        "slug": "taskwire-task-completion",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "174428",
+        "slug": "zk-taskexec3",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "20260828",
+        "slug": "a1-preflight",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "133005",
+        "slug": "tcomp-osv",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "133003",
+        "slug": "tcomp-gh-pr",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "2847",
+        "slug": "arcadian-defi-risk",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "133008",
+        "slug": "tcomp-discord",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "133001",
+        "slug": "tcomp-gh-commits",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "1900999000",
+        "slug": "referenceforge-numeric",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "133009",
+        "slug": "tcomp-gh-status",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "133010",
+        "slug": "tcomp-hn",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "133007",
+        "slug": "tcomp-cf",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "101",
+        "slug": "bayern-elo-miner-v1",
+        "compatible": true,
+        "mapping": "llm"
+      }
+    ]
+  }
+}

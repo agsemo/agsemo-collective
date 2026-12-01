@@ -1,0 +1,11 @@
+{
+  "url": "https://backend.telegraphprotocol.com/agent/spend?limit=1",
+  "retrieved_at": "2026-12-01T17:05:37.507Z",
+  "http_status": 401,
+  "raw_sha256": "e1654c7ad9ce4df238c7c18cafe8b85a27ac81155501831fcb1583963308e9a5",
+  "raw_bytes": 43,
+  "body": {
+    "message": "Unauthorized",
+    "statusCode": 401
+  }
+}

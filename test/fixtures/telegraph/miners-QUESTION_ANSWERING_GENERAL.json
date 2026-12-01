@@ -1,0 +1,128 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/api/miners?intent=QUESTION_ANSWERING_GENERAL&limit=50",
+  "retrieved_at": "2026-12-01T17:05:32.418Z",
+  "http_status": 200,
+  "raw_sha256": "1e2d002d7c5d7661936c2917d811fd27f27c27f66675fe0ce347d89bb98519b2",
+  "raw_bytes": 312854,
+  "body": [
+    {
+      "id": "9002",
+      "slug": "txlens",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "20260828",
+      "slug": "a1-preflight",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "302",
+      "slug": "chainsight-oracle",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "4433",
+      "slug": "livecert",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "7314",
+      "slug": "package-release-intel",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "20000"
+    },
+    {
+      "id": "7310082",
+      "slug": "zk-qa-claims",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "780019",
+      "slug": "zk-qa-source",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "148010",
+      "slug": "qa-hn-best",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "148006",
+      "slug": "qa-bbc",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "148001",
+      "slug": "qa-openalex",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "780031",
+      "slug": "zk-qa-proof",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "148002",
+      "slug": "qa-crossref",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "148004",
+      "slug": "qa-hn-ask",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "148005",
+      "slug": "qa-hn-item",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "148008",
+      "slug": "qa-imf",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "148007",
+      "slug": "qa-wb",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    },
+    {
+      "id": "1900999019",
+      "slug": "textwire-question-answering",
+      "protocol": "generic",
+      "activation_status": "active",
+      "min_price_usdc": "10000"
+    }
+  ]
+}

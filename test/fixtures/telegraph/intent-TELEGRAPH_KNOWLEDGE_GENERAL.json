@@ -1,0 +1,165 @@
+{
+  "url": "https://devnode.telegraphprotocol.com/engine/v1/intents/TELEGRAPH_KNOWLEDGE_GENERAL",
+  "retrieved_at": "2026-12-01T17:05:30.211Z",
+  "http_status": 200,
+  "raw_sha256": "4de8a5383dabb0a405d395151305530842c7dea45708faec0d3e0bb2fccbf95f",
+  "raw_bytes": 27795,
+  "body": {
+    "intent_name": "TELEGRAPH_KNOWLEDGE_GENERAL",
+    "intent_id": "TELEGRAPH_KNOWLEDGE_GENERAL",
+    "class": "judgment",
+    "family": "TELEGRAPH_KNOWLEDGE",
+    "prefix": false,
+    "children": [],
+    "version": 1,
+    "miner_count": 16,
+    "lifecycle_state": "active",
+    "lifecycle_reasons": [],
+    "request": {
+      "params": [
+        {
+          "name": "question",
+          "type": "string",
+          "required": true,
+          "description": "The question"
+        }
+      ],
+      "schema_version": 3,
+      "served_by": "TELEGRAPH_KNOWLEDGE"
+    },
+    "response": {
+      "fields": [
+        {
+          "name": "answer",
+          "description": "The answer to the question",
+          "type": "string",
+          "off_chain": true
+        },
+        {
+          "name": "knowledge_topic",
+          "description": "Whether the question was about Telegraph Protocol itself or general knowledge",
+          "type": "enum",
+          "allowed": [
+            "telegraph",
+            "general"
+          ],
+          "processed": true
+        },
+        {
+          "name": "sources",
+          "description": "URLs or names of the sources the answer cites",
+          "type": "list",
+          "off_chain": true
+        },
+        {
+          "name": "brief",
+          "description": "The answer to the request in one plain sentence of at most 80 characters",
+          "type": "string",
+          "processed": true
+        }
+      ],
+      "format_version": 3,
+      "served_by": "TELEGRAPH_KNOWLEDGE"
+    },
+    "onchain_ready": true,
+    "onchain_reason": null,
+    "miners": [
+      {
+        "id": "134010",
+        "slug": "tknow-archive",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "1900999000",
+        "slug": "referenceforge-numeric",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "134009",
+        "slug": "tknow-zenodo",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "134005",
+        "slug": "tknow-crossref",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "9002",
+        "slug": "txlens",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "134004",
+        "slug": "tknow-openalex",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "7444",
+        "slug": "assistwire-telegraph-knowledge",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "134008",
+        "slug": "tknow-fedreg",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "134002",
+        "slug": "tknow-crossref2",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "134006",
+        "slug": "tknow-wb",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "134003",
+        "slug": "tknow-hn",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "6276",
+        "slug": "praman-compliance-miner",
+        "compatible": true,
+        "mapping": "code"
+      },
+      {
+        "id": "302",
+        "slug": "chainsight-oracle",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "134007",
+        "slug": "tknow-imf",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "20260828",
+        "slug": "a1-preflight",
+        "compatible": true,
+        "mapping": "llm"
+      },
+      {
+        "id": "134001",
+        "slug": "tknow-openalex2",
+        "compatible": true,
+        "mapping": "llm"
+      }
+    ]
+  }
+}
