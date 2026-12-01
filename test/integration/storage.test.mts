@@ -11,14 +11,18 @@ import {signCapsule,signAttestation} from '../../src/memory.mts';
 const url=process.env.COLLECTIVE_TEST_DATABASE_URL;
 if(!url)throw Error('COLLECTIVE_TEST_DATABASE_URL must point to a dedicated disposable database');
 test('PostgreSQL enforces tenant isolation, immutable versions and durable revocation',async()=>{
- const admin=new Pool({connectionString:url});let pool:Pool|undefined;
+ const admin=new Pool({connectionString:url,max:1});let pool:Pool|undefined;
  try {
+  // Shared catalog DDL and grants must not race across integration test processes
+  await admin.query('BEGIN');
+  await admin.query('SELECT pg_advisory_xact_lock(60261201)');
   await admin.query(await readFile(new URL('../../migrations/001_memory.sql',import.meta.url),'utf8'));
   await admin.query(await readFile(new URL('../../migrations/002_outbox_leases.sql',import.meta.url),'utf8'));
   await admin.query("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='collective_app_test') THEN CREATE ROLE collective_app_test LOGIN PASSWORD 'collective_app_test' NOSUPERUSER NOBYPASSRLS; END IF; END $$");
   await admin.query(await readFile(new URL('../../migrations/003_tasks.sql',import.meta.url),'utf8'));
   await admin.query('GRANT USAGE ON SCHEMA public TO collective_app_test');
   await admin.query('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO collective_app_test');
+  await admin.query('COMMIT');
   const appUrl=new URL(url!);appUrl.username='collective_app_test';appUrl.password='collective_app_test';
   pool=new Pool({connectionString:appUrl.toString()});
   const storage=new MemoryStorage(pool),author=generateKeyPairSync('ed25519'),checker=generateKeyPairSync('ed25519');

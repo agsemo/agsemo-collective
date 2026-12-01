@@ -24,14 +24,14 @@ if(!Number.isSafeInteger(attemptBudget)||attemptBudget<1||attemptBudget>8)throw 
 const apiMode=process.env.COLLECTIVE_MODEL_API??'generate';
 if(!['generate','chat'].includes(apiMode))throw Error('COLLECTIVE_MODEL_API must be generate or chat');
 const attempts=[];
-let previousAnswer:string|undefined,previousFailure:string|undefined;
+const repairHistory:Array<{role:string;content:string}>=[];
 let currentPrompt=prompt;
 let proposal:ReturnType<typeof parseProposal>|undefined;
 // Feedback uses only author data; transfer data is never part of repair feedback.
 const authorRows=Array.from({length:11},(_,i)=>({id:`author-${i}`,category:i%3===0?'water':'fire',value:(i*17)%43}));
 for(let attempt=1;attempt<=attemptBudget;attempt++) {
- const messages=[{role:'system',content:publicProcedurePrompt()},{role:'user',content:task},...(previousAnswer===undefined?[]:[{role:'assistant',content:previousAnswer},{role:'user',content:'Author runtime rejected that procedure: '+previousFailure+'. Correct it using the documented contracts, return the complete JSON object.'}])];
- const request={model,...(thinkingMode===undefined?{}:{think:thinkingMode==='true'}),...(apiMode==='chat'?{messages}:{prompt:currentPrompt}),format:formatMode==='schema'?procedureSchema:'json',stream:false,options:{temperature:0,seed:42,num_predict:2048,num_ctx:4096}};
+ const messages=[{role:'system',content:publicProcedurePrompt()},{role:'user',content:task},...repairHistory];
+ const request={model,...(thinkingMode===undefined?{}:{think:thinkingMode==='true'}),...(apiMode==='chat'?{messages}:{prompt:currentPrompt}),format:formatMode==='schema'?procedureSchema:'json',stream:false,options:{temperature:0,seed:42,num_predict:2048,num_ctx:8192}};
  const attemptDirectory=join(output,`attempt-${attempt}`);await mkdir(attemptDirectory,{recursive:true});
  await writeFile(join(attemptDirectory,'request.json'),JSON.stringify({request,endpoint:'/api/'+apiMode,author_attempt_budget:attemptBudget,model_digest:selected.digest,prompt_hash:createHash('sha256').update(apiMode==='chat'?JSON.stringify(messages):currentPrompt).digest('hex')},null,2));
  let body:unknown;
@@ -50,6 +50,14 @@ for(let attempt=1;attempt<=attemptBudget;attempt++) {
  let failure:string|undefined;
  try {
   const candidate=parseProposal(answer);
+  const checkReferences=(node:unknown):void=>{
+   if(Array.isArray(node)){for(const child of node)checkReferences(child);return;}
+   if(!isRecord(node))return;
+   if(Array.isArray(node.ref)&&node.ref.some(segment=>typeof segment==='string'&&segment.includes('.')))throw Error('Reference path segments must be separate strings, not dotted names: '+JSON.stringify(node.ref));
+   for(const [key,child] of Object.entries(node))if(key!=='literal')checkReferences(child);
+  };
+  checkReferences(candidate);
+  if(candidate.steps.at(-1)?.op!=='return')throw Error('Missing final top-level return operation: every complete procedure must return its result');
   const executed=await executeProcedure({capsule:candidate,input:{category:'fire'},registry:registryFor(createInventoryService({version:'v1',items:authorRows,pageSize:3}))});
   const checked=verifyInventoryResult({result:{category:'fire',records:executed.result},sourceItems:authorRows,category:'fire'});
   if(!checked.passed)throw Error(`Author verification failed (${checked.reason}): expected ${authorRows.filter(row=>row.category==='fire').length} full records, returned ${Array.isArray(executed.result)?executed.result.length:'non-array'}; connector calls: ${executed.trace.calls}`);
@@ -59,7 +67,7 @@ for(let attempt=1;attempt<=attemptBudget;attempt++) {
  await writeFile(join(output,'attempts.json'),JSON.stringify(attempts,null,2));
  console.log(JSON.stringify(attempts.at(-1)));
  if(proposal)break;
- previousAnswer=typeof answer==='string'?answer:'';previousFailure=failure;
+ repairHistory.push({role:'assistant',content:typeof answer==='string'?answer:''},{role:'user',content:'Author runtime rejected that procedure: '+failure+'. Correct it using the documented contracts, preserve corrections from earlier attempts and return the complete JSON object including the final return operation.'});
  currentPrompt=prompt+'\nYour previous proposal:\n'+String(answer)+'\nAuthor runtime rejected it: '+failure+'. Correct your proposal using the documented contracts. Return the complete JSON object.';
 }
 if(!proposal){await writeFile(join(output,'failure.json'),JSON.stringify({model,error:'Author repair budget exhausted',attempts,telegraph_payment:'not_attempted'},null,2));throw Error('Author repair budget exhausted');}
