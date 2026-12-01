@@ -33,7 +33,8 @@ export async function runDemo({proposal,providerEvidence,storage}:{proposal?:unk
  memory.recordOutcome(capsule.capsule_id,{agent:'A',...a.verification,evidence_mode:'synthetic'});
  if(storage)await storage.recordOutcome(access.tenant,capsule.capsule_id,1,{taskId:capsule.capsule_id+'-a',agentId:'A',passed:a.verification.passed,evidence:a.verification});
  events.push({type:'published',capsule_id:capsule.capsule_id});
- const selected=memory.search(context,access)[0];
+ const selected=(storage?await storage.search(context,access,{keys:new Map([['demo-author',publicKey]]),checkerKeys:new Map([['isolated-checker',checked.publicKey]])}):memory.search(context,access))[0];
+ if(!selected)throw Error('No verified applicable capsule');
  const b=await execute('B',dataset('transfer',23),selected.procedure,4);
  const bCheck=await checkInSeparateProcess({capsule:selected,result:{category:'fire',records:b.records},sourceItems:dataset('transfer',23),category:'fire'});
  b.verification=bCheck.verification;

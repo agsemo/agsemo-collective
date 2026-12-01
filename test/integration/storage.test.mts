@@ -12,6 +12,7 @@ test('PostgreSQL enforces tenant isolation, immutable versions and durable revoc
  const admin=new Pool({connectionString:url});let pool:Pool|undefined;
  try {
   await admin.query(await readFile(new URL('../../migrations/001_memory.sql',import.meta.url),'utf8'));
+  await admin.query(await readFile(new URL('../../migrations/002_outbox_leases.sql',import.meta.url),'utf8'));
   await admin.query("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='collective_app_test') THEN CREATE ROLE collective_app_test LOGIN PASSWORD 'collective_app_test' NOSUPERUSER NOBYPASSRLS; END IF; END $$");
   await admin.query('GRANT USAGE ON SCHEMA public TO collective_app_test');
   await admin.query('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO collective_app_test');
@@ -22,6 +23,9 @@ test('PostgreSQL enforces tenant isolation, immutable versions and durable revoc
   const capsule=signCapsule({kind:'procedure',capsule_id:id,version:1,scope:{tenant,collective:'team'},environment:{domain:'inventory',contract_digest:'v1',contract_version:'v1',runner_fingerprint:'v1',capability_fingerprint:'read'},applicability:{domain:'inventory'},validity:{expires_at:new Date(Date.now()+60000).toISOString()},procedure:{steps:[{op:'return',value:{literal:[]}}]}},author.privateKey,'author');
   const attestation=signAttestation(capsule,{casesPassed:1,casesTotal:1,mode:'synthetic',checkerId:'checker'},checker.privateKey);
   await storage.publish(tenant,capsule,attestation,{keys:new Map([['author',author.publicKey]]),checkerKeys:new Map([['checker',checker.publicKey]])});
+  const trust={keys:new Map([['author',author.publicKey]]),checkerKeys:new Map([['checker',checker.publicKey]])};
+  assert.equal((await new MemoryStorage(pool).search(capsule.environment,{tenant,collective:'team'},trust)).length,1);
+  assert.equal((await storage.search(capsule.environment,{tenant,collective:'team'},{...trust,revokedKeys:new Set(['checker'])})).length,0);
   assert.equal((await storage.list(tenant)).length,1);assert.equal((await storage.list(randomUUID())).length,0);
   await assert.rejects(storage.transaction(tenant,c=>c.query('UPDATE capsule_versions SET payload=$1 WHERE capsule_id=$2',[{},id])),/immutable/);
   await assert.rejects(storage.transaction(tenant,c=>c.query('INSERT INTO capsules(tenant_id,capsule_id) VALUES($1,$2)',[randomUUID(),randomUUID()])),/row-level security/);
@@ -30,6 +34,19 @@ test('PostgreSQL enforces tenant isolation, immutable versions and durable revoc
   assert.equal((await new MemoryStorage(pool).list(tenant))[0].status,'revoked');
   const count=await new MemoryStorage(pool).transaction(tenant,c=>c.query('SELECT count(*)::int AS n FROM outbox'));
   assert.equal(count.rows[0].n,2);
+  const recovered=new MemoryStorage(pool);
+  assert.equal((await recovered.search(capsule.environment,{tenant,collective:'team'},trust)).length,0);
+  const [batch1,batch2]=await Promise.all([recovered.claimEvents(tenant),recovered.claimEvents(tenant)]);
+  assert.equal(batch1.length+batch2.length,2);
+  const event=[...batch1,...batch2][0];
+  assert.equal(await recovered.acknowledgeEvent(tenant,event.event_id,randomUUID()),false);
+  assert.equal(await recovered.acknowledgeEvent(tenant,event.event_id,event.lease_token),true);
+  assert.equal(await recovered.acknowledgeEvent(tenant,event.event_id,event.lease_token),false);
+  const pending=[...batch1,...batch2][1];
+  await recovered.transaction(tenant,c=>c.query("UPDATE outbox SET lease_until=clock_timestamp()-interval '1 second' WHERE event_id=$1",[pending.event_id]));
+  const retry=await recovered.claimEvents(tenant);assert.equal(retry.length,1);assert.equal(retry[0].attempts,2);
+  assert.equal(await recovered.acknowledgeEvent(tenant,pending.event_id,pending.lease_token),false);
+  assert.equal(await recovered.acknowledgeEvent(tenant,retry[0].event_id,retry[0].lease_token),true);
   const report=await runDemo({storage:new MemoryStorage(pool)});
   assert.equal(report.storage,'postgresql');
   const stored=(await new MemoryStorage(pool).list('demo')).find(row=>row.payload.capsule_id===report.capsule.capsule_id);

@@ -69,3 +69,11 @@ Repository commit checks require this variable, the integration test verifies cr
 For the running app, apply the migration with an administrative connection and grant the application role SELECT, INSERT and UPDATE on the tables, use that restricted role in `DATABASE_URL`
 
 The local demo uses a fixed synthetic tenant, it does not expose a production identity or authorization API
+
+Apply both SQL migrations in filename order before using outbox delivery
+
+`MemoryStorage.search` revalidates stored signatures and attestations against the supplied trusted key registry, expired and revoked capsules are excluded
+
+Trust configuration is supplied by the caller, loading a public key from an untrusted capsule does not make it trusted
+
+`dispatchEvents` delivers leased outbox records to an application callback and acknowledges successful handling, consumers must deduplicate by `event_id` because a crash after handling can cause redelivery
