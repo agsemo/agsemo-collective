@@ -92,8 +92,13 @@ export class CollectiveMemory {
     if (!access?.tenant || !access?.collective) throw Error('Authenticated tenant and collective required');
     return [...this.#items.values()].filter(item => item.status === 'active' && !this.#revokedKeys.has(item.attestation.checker_id) && verifyCapsule(item.capsule, this.#keys, this.#revokedKeys) && item.capsule.scope.tenant === access.tenant && item.capsule.scope.collective === access.collective && isApplicable(item.capsule, context)).map(item => structuredClone(item.capsule));
   }
-  revoke(id: string, reason: string): boolean { const item = this.#items.get(id); if (!item) return false; item.status = 'revoked'; item.reason = String(reason); return true; }
-  recordOutcome(id: string, outcome: Outcome): void { if (!this.#items.has(id)) throw Error('Unknown capsule'); this.#outcomes.push(freezeDeep({ ...structuredClone(outcome), capsule_id: id, recorded_at: new Date().toISOString() })); }
-  outcomes(id: string): Outcome[] { return this.#outcomes.filter(item => item.capsule_id === id).map(item => structuredClone(item)); }
-  provenance(id: string): string[] { return structuredClone(this.#items.get(id)?.capsule.provenance_roots ?? []); }
+  #authorizedItem(id: string, access: Access): StoredItem | undefined {
+    if (!access || typeof access.tenant !== 'string' || !access.tenant || typeof access.collective !== 'string' || !access.collective) throw Error('Authenticated tenant and collective required');
+    const item = this.#items.get(id);
+    return item?.capsule.scope.tenant === access.tenant && item.capsule.scope.collective === access.collective ? item : undefined;
+  }
+  revoke(id: string, reason: string, access: Access): boolean { const item = this.#authorizedItem(id, access); if (!item) return false; item.status = 'revoked'; item.reason = String(reason); return true; }
+  recordOutcome(id: string, outcome: Outcome, access: Access): boolean { if (!this.#authorizedItem(id, access)) return false; this.#outcomes.push(freezeDeep({ ...structuredClone(outcome), capsule_id: id, recorded_at: new Date().toISOString() })); return true; }
+  outcomes(id: string, access: Access): Outcome[] { if (!this.#authorizedItem(id, access)) return []; return this.#outcomes.filter(item => item.capsule_id === id).map(item => structuredClone(item)); }
+  provenance(id: string, access: Access): string[] { return structuredClone(this.#authorizedItem(id, access)?.capsule.provenance_roots ?? []); }
 }

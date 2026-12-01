@@ -19,7 +19,7 @@ test('signature, tenant isolation, applicability, expiry and lifecycle',()=>{
  assert.equal(isApplicable(cap,{...context(),runner_fingerprint:undefined}),false);
  const expired=fixture(privateKey); // verify expiration is enforced independently of signature by using a valid signed expired capsule
  const stale=signCapsule({kind:'procedure',capsule_id:'stale',version:1,scope:{tenant:'tenant-a',collective:'team-a'},environment:expired.environment,applicability:expired.applicability,validity:{expires_at:'2000-01-01T00:00:00.000Z'},procedure:{steps:[{op:'return',value:{literal:[]}}]}},privateKey,'trusted'); assert.equal(isApplicable(stale,context()),false);
- mem.recordOutcome('capsule-1',{passed:true,agent:'agent-b'}); assert.equal(mem.outcomes('capsule-1')[0].passed,true); mem.revoke('capsule-1','contract changed'); assert.equal(mem.search(context(),{tenant:'tenant-a',collective:'team-a'}).length,0);
+ const own={tenant:'tenant-a',collective:'team-a'}; assert.equal(mem.recordOutcome('capsule-1',{passed:true,agent:'agent-b'},own),true); assert.equal(mem.outcomes('capsule-1',own)[0].passed,true); mem.revoke('capsule-1','contract changed',own); assert.equal(mem.search(context(),{tenant:'tenant-a',collective:'team-a'}).length,0);
 });
 test('invalid non-JSON payload is rejected',()=>{const {privateKey}=generateKeyPairSync('ed25519');assert.throws(()=>signCapsule({kind:'procedure',x:undefined} as unknown as Omit<Capsule,'integrity'>,privateKey,'k'));});
 
@@ -33,8 +33,8 @@ test('publication rejects malformed signed data and requires collective access',
  assert.throws(()=>memory.search(context(),{tenant:'tenant-a'}),/collective/);
  assert.equal(memory.search(context(),{tenant:'tenant-a',collective:'other'}).length,0);
  keys.clear();assert.equal(memory.search(context(),{tenant:'tenant-a',collective:'team-a'}).length,1);
- memory.recordOutcome(cap.capsule_id,{capsule_id:'forged',passed:false});
- assert.equal(memory.outcomes(cap.capsule_id)[0].capsule_id,cap.capsule_id);
+ assert.equal(memory.recordOutcome(cap.capsule_id,{capsule_id:'forged',passed:false},{tenant:'tenant-a',collective:'team-a'}),true);
+ assert.equal(memory.outcomes(cap.capsule_id,{tenant:'tenant-a',collective:'team-a'})[0].capsule_id,cap.capsule_id);
 });
 
 test('requires independent signed evidence bound to capsule and mode',()=>{

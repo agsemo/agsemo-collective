@@ -352,30 +352,39 @@ test('cross-tenant and cross-collective search is empty and indistinguishable fr
   assert.equal(memory.search(context, scopeA).length, 1);
 });
 
-test('lookups by capsule id behave identically for foreign and non-existing capsules', { todo: 'provenance(), outcomes(), recordOutcome() and revoke() take no access argument: any caller that knows an id can read provenance, record outcomes and revoke another tenant\'s capsule, and unknown ids behave differently' }, () => {
-  const memory = memoryWith(sign());
-  const foreign = { tenant: 'tenant-b', collective: 'team-b' };
-  const probe = (id: string): string[] => {
-    const seen: string[] = [];
-    for (const action of [
-      () => (memory as unknown as { provenance(id: string, a: unknown): unknown }).provenance(id, foreign),
-      () => (memory as unknown as { recordOutcome(id: string, o: unknown, a: unknown): unknown }).recordOutcome(id, { passed: true }, foreign),
-      () => (memory as unknown as { revoke(id: string, r: string, a: unknown): unknown }).revoke(id, 'hostile revoke', foreign)
-    ]) {
-      try { seen.push(`ok:${JSON.stringify(action())}`); } catch (error) { seen.push(`threw:${(error as Error).message}`); }
+test('foreign and unknown ids are indistinguishable for every memory operation', () => {
+  const memory=memoryWith(sign());
+  const own={tenant:'tenant-a',collective:'team-a'};
+  assert.equal(memory.recordOutcome('capsule-1',{passed:true},own),true);
+  assert.equal(memory.outcomes('capsule-1',own).length,1);
+  assert.deepEqual(memory.provenance('capsule-1',own),['trace:1']);
+  for(const foreign of [{tenant:'tenant-b',collective:'team-a'},{tenant:'tenant-a',collective:'team-b'}]) {
+    for(const id of ['capsule-1','no-such-capsule']) {
+      assert.deepEqual(memory.provenance(id,foreign),[]);
+      assert.deepEqual(memory.outcomes(id,foreign),[]);
+      assert.equal(memory.recordOutcome(id,{passed:false},foreign),false);
+      assert.equal(memory.revoke(id,'hostile revoke',foreign),false);
     }
-    return seen;
-  };
-  assert.deepEqual(probe('capsule-1'), probe('no-such-capsule'));
-  assert.equal(memory.search(context, scopeA).length, 1, 'a foreign revoke must not take effect');
+  }
+  assert.equal(memory.outcomes('capsule-1',own).length,1);
+  assert.equal(memory.search(context,own).length,1);
+  for(const invalid of [undefined,{}, {tenant:'tenant-a'}, {tenant:'',collective:'team-a'}, {tenant:1,collective:'team-a'}]) {
+    const access=invalid as unknown as import('../src/memory.mts').Access;
+    for(const id of ['capsule-1','no-such-capsule']) {
+      assert.throws(()=>memory.provenance(id,access),/Authenticated tenant and collective required/);
+      assert.throws(()=>memory.outcomes(id,access),/Authenticated tenant and collective required/);
+      assert.throws(()=>memory.recordOutcome(id,{},access),/Authenticated tenant and collective required/);
+      assert.throws(()=>memory.revoke(id,'reason',access),/Authenticated tenant and collective required/);
+    }
+  }
 });
 
 test('revoked, expired and revoked-key capsules are never returned', () => {
   const memory = memoryWith(sign(safeProcedure(), { capsule_id: 'to-revoke' }), sign(safeProcedure(), { capsule_id: 'to-keep' }));
   assert.deepEqual(memory.search(context, scopeA).map(c => c.capsule_id).sort(), ['to-keep', 'to-revoke']);
-  assert.equal(memory.revoke('to-revoke', 'poisoned'), true);
+  assert.equal(memory.revoke('to-revoke', 'poisoned', scopeA), true);
   assert.deepEqual(memory.search(context, scopeA).map(c => c.capsule_id), ['to-keep']);
-  assert.equal(memory.revoke('no-such-capsule', 'x'), false);
+  assert.equal(memory.revoke('no-such-capsule', 'x', scopeA), false);
   memory.revokeKey('author');
   assert.deepEqual(memory.search(context, scopeA), []);
 });
