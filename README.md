@@ -129,7 +129,9 @@ The lower-level transaction and outbox methods are trusted tenant-worker primiti
 
 ### Operator-configured trust for memory search
 
-`scripts/search-memory.mts` loads an operator-managed trust file for each search. The file is an allowlist of public Ed25519 SPKI keys; keys embedded in capsules or reports are never added to it. Keep the file under operator control and outside the repository. The loader leaves evidence mode at `CollectiveMemory`'s default, `synthetic`.
+`scripts/search-memory.mts` loads an operator-managed allowlist of public Ed25519 SPKI keys for each search, keys embedded in capsules or reports are never added to it
+
+Keep the file under operator control and outside the repository, the loader uses the `synthetic` evidence mode
 
 The JSON schema is:
 
@@ -146,7 +148,13 @@ The JSON schema is:
 }
 ```
 
-Replace the placeholders with public Ed25519 SPKI PEM values. Author and checker IDs must be unique, and the same public key cannot appear under multiple IDs. The loader rejects private keys, other key types, duplicate fields or IDs, malformed JSON, and unknown fields. Revoked IDs are excluded from both registries.
+Replace the placeholders with public Ed25519 SPKI PEM values, author and checker IDs must be unique and the same public key cannot appear under multiple IDs
+
+The loader rejects private keys, other key types, duplicate fields or IDs, malformed JSON and unknown fields, a revoked author or checker key prevents capsule retrieval
+
+The context file must contain `domain`, `contract_digest`, `contract_version`, `runner_fingerprint` and `capability_fingerprint`, with optional `read_write_class` and `conditions`, use the environment required by the intended task
+
+The CLI returns matching signed capsules and does not execute them, operator-configured trust does not establish independent operators or measured model benefit
 
 Run an operator search with a context JSON file:
 
