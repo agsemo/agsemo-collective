@@ -46,6 +46,7 @@ function assertJson(v:unknown,depth=0):asserts v is Json {
  if(depth>32)throw Error('Data nesting limit exceeded');
  if(v===null||typeof v==='string'||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v)))return;
  if(typeof v!=='object')throw Error('Missing or non-JSON data');
+ if(!Array.isArray(v)){const proto=Object.getPrototypeOf(v);if(proto!==Object.prototype&&proto!==null)throw Error('Missing or non-JSON data');}
  for(const x of Object.values(v))assertJson(x,depth+1);
 }
 function resolve(path:Json,ctx:Context):Value {
@@ -58,7 +59,7 @@ function value(expr:Expression|undefined,ctx:Context):Value {
  if(object(expr)){
   if(Object.hasOwn(expr,'ref'))return resolve(expr.ref,ctx);
   if(Object.hasOwn(expr,'literal'))return structuredClone(expr.literal);
-  if(object(expr.object)){const result:Record<string,Json>={};for(const [k,v]of Object.entries(expr.object)){const resolved=value(v,ctx);if(resolved===MISSING)throw Error('Missing object value');result[k]=resolved;}return result;}
+  if(object(expr.object)){const result:Record<string,Json>={};for(const [k,v]of Object.entries(expr.object)){const resolved=value(v,ctx);if(resolved===MISSING)throw Error('Missing object value');Object.defineProperty(result,k,{value:resolved,enumerable:true,writable:true,configurable:true});}return result;}
   throw Error('Unknown expression');
  }
  assertJson(expr);return expr;
@@ -72,17 +73,25 @@ export function evaluate(expr:Expression|undefined,ctx:Context={}):boolean {
  if(Array.isArray(expr.range)&&expr.range.length===3){const [v,min,max]=expr.range.map(x=>value(x,ctx));return typeof v==='number'&&typeof min==='number'&&typeof max==='number'&&v>=min&&v<=max;}
  throw Error('Unknown predicate');
 }
+const RESERVED_KEYS=['__proto__','constructor','prototype'];
+// Literals are data and may contain any key; only object-expression keys become keys of a built value.
+function checkExpression(expr:Json|undefined):void{
+ if(Array.isArray(expr)){expr.forEach(checkExpression);return;}
+ if(!object(expr)||Object.hasOwn(expr,'literal'))return;
+ if(object(expr.object))for(const key of Object.keys(expr.object))if(RESERVED_KEYS.includes(key))throw Error('Reserved object key');
+ Object.values(expr).forEach(checkExpression);
+}
 export function assertProcedure(input:unknown):asserts input is Procedure {
  assertJson(input);
  if(!object(input)||!Array.isArray(input.steps))throw Error('Procedure steps required');
- function check(steps:Json[],depth:number){if(depth>8||!steps.length)throw Error('Invalid/deep AST');for(const s of steps){if(!object(s)||!['set','call','append','repeat_until','assert','return'].includes(String(s.op)))throw Error('Unknown DSL operation');if(s.op==='repeat_until'){if(!Array.isArray(s.steps)||!Number.isSafeInteger(s.max_iterations)||Number(s.max_iterations)<1)throw Error('Bounded loop required');check(s.steps,depth+1);}}}
+ function check(steps:Json[],depth:number){if(depth>8||!steps.length)throw Error('Invalid/deep AST');for(const s of steps){if(!object(s)||typeof s.op!=='string'||!['set','call','append','repeat_until','assert','return'].includes(String(s.op)))throw Error('Unknown DSL operation');for(const field of [s.value,s.params,s.test,s.until])checkExpression(field);if(s.op==='repeat_until'){if(!Array.isArray(s.steps)||!Number.isSafeInteger(s.max_iterations)||Number(s.max_iterations)<1)throw Error('Bounded loop required');check(s.steps,depth+1);}}}
  check(input.steps,0);
 }
 function inspect(steps:Step[],registry:Registry,limits:Limits,depth=0):{calls:number;count:number}{
  if(depth>limits.maxDepth)throw Error('Invalid/deep AST');let calls=0,count=0;
  for(const [index,s]of steps.entries()){
   count++;
-  if(s.op==='call'){if(!s.operation_id||!Object.hasOwn(registry,s.operation_id)||typeof registry[s.operation_id]!=='function')throw Error('Operation not allowlisted');if(!s.save_as)throw Error('call.save_as required');calls++;}
+  if(s.op==='call'){if(typeof s.operation_id!=='string'||!s.operation_id||!Object.hasOwn(registry,s.operation_id)||typeof registry[s.operation_id]!=='function')throw Error('Operation not allowlisted');if(!s.save_as)throw Error('call.save_as required');calls++;}
   if(['set','append'].includes(s.op)&&!s.name)throw Error('State name required');
   if(s.op==='return'&&(depth!==0||index!==steps.length-1))throw Error('Return must be the final top-level step');
   if(s.op==='repeat_until'){const nested=inspect(s.steps!,registry,limits,depth+1);calls+=nested.calls*s.max_iterations!;count+=nested.count*s.max_iterations!;}
