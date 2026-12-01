@@ -333,6 +333,8 @@ export interface ConsoleReport {
   raw?: unknown;
 }
 
+export const AUTONOMOUS_BUNDLE_FORMAT = 'agsemo-autonomous-evidence/1' as const;
+
 type Rec = Record<string, unknown>;
 
 const MAX_TEXT = 4000;
@@ -401,6 +403,12 @@ function oneOf<T extends string>(o: Rec, key: string, path: string, allowed: rea
 function timestamp(o: Rec, key: string, path: string): string {
   const value = text(o, key, path);
   if (Number.isNaN(Date.parse(value))) fail(`${path}.${key}`);
+  return value;
+}
+
+function reportTimestamp(o: Rec): string {
+  const value = text(o, 'created_at', 'report');
+  if (value !== 'not stated' && Number.isNaN(Date.parse(value))) fail('report.created_at');
   return value;
 }
 
@@ -678,7 +686,7 @@ export function parseConsoleReport(value: unknown): ConsoleReport {
   const o = rec(value, 'report');
   const report: ConsoleReport = compact({
     run_id: text(o, 'run_id', 'report'),
-    created_at: timestamp(o, 'created_at', 'report'),
+    created_at: reportTimestamp(o),
     labels: parseLabels(o.labels),
     tasks: optItems(o, 'tasks', 'report', parseTask),
     capsules: optItems(o, 'capsules', 'report', parseCapsule),
@@ -958,4 +966,220 @@ export function adaptDemoReport(value: unknown): ConsoleReport {
     limitations,
     raw: value,
   } as ConsoleReport);
+}
+
+/* ---------------------------------------------------------------------------
+ * Autonomous acquisition report adapter
+ *
+ * This schema records a policy decision and provider claims. It does not prove
+ * delivery, payment, settlement, or independence. Only an explicit successful
+ * outcome exposes the purchased transfer as the console transfer view.
+ * ------------------------------------------------------------------------- */
+
+const AUTONOMOUS_OUTCOMES = [
+  'not_purchased',
+  'delivery_unresolved',
+  'purchased_procedure_rejected',
+  'purchased_procedure_used',
+] as const;
+const AUTONOMOUS_FAILURE_PHASES = ['purchase', 'delivery', 'parse', 'execution_and_verification', 'transfer_gates'] as const;
+const PURCHASE_STATES = ['unknown', 'running', 'delivered', 'failed'] as const;
+const ACTIONS = ['reuse', 'revalidate', 'buy', 'explore', 'abstain'] as const;
+const HASH_PATTERN = /^[a-f0-9]{64}$/i;
+
+/** A cheap discriminator only; callers must still use adaptAutonomousReport for validation. */
+export function isAutonomousReport(value: unknown): value is Rec {
+  return isRec(value) && Object.hasOwn(value, 'schema_version') && Object.hasOwn(value, 'operation_id') &&
+    Object.hasOwn(value, 'outcome') && Object.hasOwn(value, 'purchase_attempts') && Object.hasOwn(value, 'used_purchased_content');
+}
+
+function autonomousFailure(value: unknown): { phase: (typeof AUTONOMOUS_FAILURE_PHASES)[number]; error_type: string; reason: string } | null {
+  if (value === null) return null;
+  const o = rec(value, 'autonomous.failure');
+  return {
+    phase: oneOf(o, 'phase', 'autonomous.failure', AUTONOMOUS_FAILURE_PHASES),
+    error_type: text(o, 'error_type', 'autonomous.failure'),
+    reason: text(o, 'reason', 'autonomous.failure'),
+  };
+}
+
+function autonomousReportRecord(value: unknown): Rec {
+  const o = rec(value, 'autonomous');
+  if (o.schema_version !== 1) fail('autonomous.schema_version');
+  text(o, 'operation_id', 'autonomous');
+  const requestHash = text(o, 'request_sha256', 'autonomous');
+  if (!HASH_PATTERN.test(requestHash)) fail('autonomous.request_sha256');
+  if (o.job_id !== null && (typeof o.job_id !== 'string' || o.job_id.length === 0 || o.job_id.length > MAX_TEXT)) fail('autonomous.job_id');
+  if (o.purchase_state !== null && (typeof o.purchase_state !== 'string' || !(PURCHASE_STATES as readonly string[]).includes(o.purchase_state))) fail('autonomous.purchase_state');
+  if (o.http_status !== null && (typeof o.http_status !== 'number' || !Number.isInteger(o.http_status) || o.http_status < 0 || o.http_status > 999)) fail('autonomous.http_status');
+  const decision = rec(o.decision, 'autonomous.decision');
+  oneOf(decision, 'action', 'autonomous.decision', ACTIONS);
+  strings(decision, 'reasons', 'autonomous.decision');
+  const costs = rec(decision.costs, 'autonomous.decision.costs');
+  for (const key of ['explore', 'revalidate', 'buy']) {
+    if (costs[key] !== null && (typeof costs[key] !== 'number' || !Number.isFinite(costs[key]) || (costs[key] as number) < 0)) fail(`autonomous.decision.costs.${key}`);
+  }
+  if (typeof costs.budgetRemaining !== 'number' || !Number.isFinite(costs.budgetRemaining) || costs.budgetRemaining < 0) fail('autonomous.decision.costs.budgetRemaining');
+  const affordable = rec(costs.affordable, 'autonomous.decision.costs.affordable');
+  for (const key of ['explore', 'revalidate', 'buy']) bool(affordable, key, 'autonomous.decision.costs.affordable');
+  const inputs = rec(decision.inputs, 'autonomous.decision.inputs');
+  count(inputs, 'max_micro_usdc', 'autonomous.decision.inputs');
+  count(inputs, 'budget_micro_usdc', 'autonomous.decision.inputs');
+  bool(inputs, 'kill_switch', 'autonomous.decision.inputs');
+  oneOf(o, 'outcome', 'autonomous', AUTONOMOUS_OUTCOMES);
+  autonomousFailure(o.failure);
+  if (o.answer_sha256 !== null && (typeof o.answer_sha256 !== 'string' || !HASH_PATTERN.test(o.answer_sha256))) fail('autonomous.answer_sha256');
+  if (o.reported_cost_usd !== null && (typeof o.reported_cost_usd !== 'number' || !Number.isFinite(o.reported_cost_usd) || o.reported_cost_usd < 0)) fail('autonomous.reported_cost_usd');
+  if (o.settlement !== 'unverified') fail('autonomous.settlement');
+  if (o.purchase_attempts !== 0 && o.purchase_attempts !== 1) fail('autonomous.purchase_attempts');
+  const used = bool(o, 'used_purchased_content', 'autonomous');
+  if (!Array.isArray(o.labels) || o.labels.length > MAX_ITEMS || o.labels.some((label) => typeof label !== 'string' || label.length === 0 || label.length > MAX_TEXT)) fail('autonomous.labels');
+  if (!Array.isArray(o.events) || o.events.length > MAX_ITEMS) fail('autonomous.events');
+  o.events.forEach((event, index) => {
+    const e = rec(event, `autonomous.events[${index}]`);
+    text(e, 'type', `autonomous.events[${index}]`);
+    if (e.action !== undefined) oneOf(e, 'action', `autonomous.events[${index}]`, ACTIONS);
+    if (e.state !== undefined && typeof e.state !== 'string') fail(`autonomous.events[${index}].state`);
+    if (e.phase !== undefined) oneOf(e, 'phase', `autonomous.events[${index}]`, AUTONOMOUS_FAILURE_PHASES);
+    if (e.passed !== undefined) bool(e, 'passed', `autonomous.events[${index}]`);
+    if (e.reason !== undefined && typeof e.reason !== 'string') fail(`autonomous.events[${index}].reason`);
+  });
+  if (o.transfer !== null) adaptDemoReport(o.transfer);
+  if (o.local_exploration !== null) {
+    const local = rec(o.local_exploration, 'autonomous.local_exploration');
+    if (local.used_purchased_content !== false) fail('autonomous.local_exploration.used_purchased_content');
+    text(local, 'procedure_origin', 'autonomous.local_exploration');
+    if (local.report !== null) adaptDemoReport(local.report);
+    if (local.error_type !== null && (typeof local.error_type !== 'string' || local.error_type.length === 0)) fail('autonomous.local_exploration.error_type');
+  }
+  const outcome = o.outcome;
+  if ((outcome === 'purchased_procedure_used') !== used) fail('autonomous.used_purchased_content');
+  if (outcome === 'not_purchased' && (o.purchase_attempts !== 0 || o.purchase_state !== null || o.transfer !== null)) fail('autonomous.outcome');
+  if (outcome !== 'not_purchased' && o.purchase_attempts !== 1) fail('autonomous.purchase_attempts');
+  if (outcome === 'purchased_procedure_used') {
+    if (o.purchase_state !== 'delivered' || o.transfer === null || o.failure !== null) fail('autonomous.outcome');
+    const transfer = rec(o.transfer, 'autonomous.transfer');
+    const checks = rec(transfer.checks, 'autonomous.transfer.checks');
+    for (const key of ['transfer', 'incompatible', 'malicious', 'revoked']) {
+      if (checks[key] !== true) fail(`autonomous.transfer.checks.${key}`);
+    }
+  }
+  if ((outcome === 'purchased_procedure_rejected' || outcome === 'delivery_unresolved') && o.failure === null) fail('autonomous.failure');
+  return o;
+}
+
+function autonomousCost(value: number, labels: string[]): Money {
+  // Keep the provider's reported value visibly qualified and in a non-production environment.
+  const amount = value.toFixed(18).replace(/0+$/, '').replace(/\.$/, '');
+  return { amount: amount || '0', unit: 'USD provider reported', environment: labels.includes('testnet') ? 'testnet' : 'local' };
+}
+
+function localExplorationTask(value: unknown, runId: string): TaskEntry | undefined {
+  if (value === null) return undefined;
+  const local = rec(value, 'autonomous.local_exploration');
+  if (local.report === null) return undefined;
+  const report = adaptDemoReport(local.report);
+  const checks = rec(rec(local.report, 'autonomous.local_exploration.report').checks, 'autonomous.local_exploration.report.checks');
+  const passed = Object.keys(checks).length > 0 && Object.values(checks).every((check) => check === true);
+  const calls = isRec(rec(local.report, 'autonomous.local_exploration.report').cost)
+    ? num((rec(local.report, 'autonomous.local_exploration.report').cost as Rec).total)
+    : 0;
+  return {
+    task_id: `${runId}-local-control`,
+    agent: 'Local control',
+    title: 'Built-in local procedure',
+    decision: 'explore',
+    reasons: [str(local.procedure_origin, 'Built-in local procedure; not purchased content')],
+    actions: [{ operation: 'local control', description: 'Separate built-in procedure run; not purchased content', connector_calls: calls, status: passed ? 'ok' : 'failed' }],
+    outcome: {
+      status: passed ? 'succeeded' : 'failed',
+      summary: passed ? 'Built-in local procedure passed its checks; purchased content was not used for this task' : 'Built-in local procedure did not pass all checks; purchased content was not used for this task',
+      checked: Object.entries(checks).map(([name, check]) => `${name}: ${check === true ? 'passed' : 'failed'}`).join('; ') || 'No checks were recorded',
+      connector_calls: calls,
+    },
+  };
+}
+
+/** Strictly validate and adapt a bare version 1 AutonomousReport. */
+export function adaptAutonomousReport(value: unknown): ConsoleReport {
+  const o = autonomousReportRecord(value);
+  const decision = rec(o.decision, 'autonomous.decision');
+  const action = oneOf(decision, 'action', 'autonomous.decision', ACTIONS);
+  const operationId = text(o, 'operation_id', 'autonomous');
+  const outcome = oneOf(o, 'outcome', 'autonomous', AUTONOMOUS_OUTCOMES);
+  const labels = o.labels as string[];
+  const failure = o.failure === null ? null : rec(o.failure, 'autonomous.failure');
+  const used = outcome === 'purchased_procedure_used';
+  const status: OutcomeStatus = used ? 'succeeded' : outcome === 'purchased_procedure_rejected' ? 'failed' : outcome === 'delivery_unresolved' ? 'pending' : action === 'abstain' ? 'refused' : 'blocked';
+  const summary = used
+    ? 'Purchased procedure passed transfer gates and was used'
+    : outcome === 'purchased_procedure_rejected'
+      ? 'Purchased procedure was rejected; any built-in fallback is a separate local control'
+      : outcome === 'delivery_unresolved'
+        ? 'Delivery could not be confirmed; purchased content was not used'
+        : 'No purchase was made for this task';
+  const details = [summary, `Decision: ${action}`, `Settlement: ${o.settlement}`];
+  if (failure) details.push(`Failure: ${text(failure, 'reason', 'autonomous.failure')} (${text(failure, 'phase', 'autonomous.failure')})`);
+  if (typeof o.request_sha256 === 'string') details.push(`Request SHA-256: ${o.request_sha256}`);
+  if (typeof o.answer_sha256 === 'string') details.push(`Answer SHA-256: ${o.answer_sha256}`);
+  const actions: TaskAction[] = o.purchase_attempts === 1
+    ? [{ operation: 'provider acquisition', description: 'One purchase request; delivery and settlement are reported separately', connector_calls: 0, status: used ? 'ok' : outcome === 'purchased_procedure_rejected' ? 'failed' : 'skipped' }]
+    : [];
+  const tasks: TaskEntry[] = [{
+    task_id: operationId,
+    agent: 'A',
+    title: 'Autonomous procedure acquisition',
+    input_summary: `Operation ${operationId}`,
+    decision: action,
+    reasons: strings(decision, 'reasons', 'autonomous.decision'),
+    actions,
+    outcome: { status, summary, checked: details.join('. '), connector_calls: 0 },
+  }];
+  const localTask = localExplorationTask(o.local_exploration, operationId);
+  if (localTask) tasks.push(localTask);
+
+  const purchaseAttempts = o.purchase_attempts as 0 | 1;
+  const purchases: PurchaseEntry[] = purchaseAttempts === 0 ? [] : [{
+    operation_id: operationId,
+    description: 'Autonomous provider acquisition; cost and settlement are not independently verified',
+    provider: 'Telegraph API',
+    ...(typeof o.reported_cost_usd === 'number' ? { actual_cost: autonomousCost(o.reported_cost_usd, labels) } : {}),
+    operation_state: o.purchase_state === 'delivered' ? 'delivered' : o.purchase_state === 'failed' ? 'failed' : o.purchase_state === 'running' ? 'dispatched' : 'unknown',
+    payment_state: 'unknown',
+    accounting_evidence: 'none',
+    note: typeof o.reported_cost_usd === 'number' ? 'Provider-reported cost; settlement remains unverified' : 'Cost is unknown; no provider-reported amount was included',
+  }];
+  const transferSource = used ? rec(o.transfer, 'autonomous.transfer') : undefined;
+  const baseTransfer = used ? adaptDemoReport(o.transfer) : undefined;
+  const sourceCreatedAt = typeof transferSource?.created_at === 'string' && !Number.isNaN(Date.parse(transferSource.created_at))
+    ? transferSource.created_at
+    : undefined;
+  const limitations = [
+    'Autonomous report values are supplied by the run and are not independently verified by this console',
+    'Provider-reported delivery is not proof of payment or settlement; settlement is unverified',
+    'Request and answer digests are retained as source values; this adapter does not recompute or authenticate them',
+    ...labels,
+  ];
+  if (o.local_exploration !== null) limitations.push('A built-in local control may appear as a separate task; it is not purchased content');
+  if (typeof o.reported_cost_usd !== 'number') limitations.push('Acquisition cost is unknown because the provider report did not include a cost');
+
+  return compact({
+    ...(baseTransfer ?? {}),
+    run_id: operationId,
+    created_at: sourceCreatedAt ?? 'not stated',
+    labels: { data: 'synthetic', network: labels.includes('testnet') ? 'testnet' : 'none', operator: labels.includes('same operator') ? 'same operator' : 'not independently stated', mode: 'recorded' },
+    tasks,
+    ...(used ? { transfer: baseTransfer?.transfer } : { transfer: undefined, capsules: undefined, queue: undefined, operations: undefined }),
+    purchases,
+    limitations,
+    raw: value,
+  } as ConsoleReport);
+}
+
+/** Validate a versioned autonomous bundle and adapt its unchanged source report. */
+export function parseAutonomousBundle(value: unknown): { report: ConsoleReport; source: unknown } {
+  const bundle = rec(value, 'autonomous_bundle');
+  if (bundle.bundle_format !== AUTONOMOUS_BUNDLE_FORMAT) fail('autonomous_bundle.bundle_format');
+  if (!Object.hasOwn(bundle, 'source_report')) fail('autonomous_bundle.source_report');
+  return { report: adaptAutonomousReport(bundle.source_report), source: bundle.source_report };
 }

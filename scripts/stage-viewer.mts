@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { join, resolve } from 'node:path';
+import { runScenario, type ScenarioReport } from '../src/scenario.mts';
 
 const execFileAsync = promisify(execFile);
 const BASE_FILES = [
@@ -34,7 +35,7 @@ function assertClosedBrowserImports(name: string, source: string, stagedNames: R
   }
   if (/\bimport\s*\(/.test(source)) throw new Error(`Dynamic browser import found in ${name}`);
 }
-export async function stageViewer(sourceRoot: string, outputDir: string, revision: string | null = null, releaseTag: string | null = null): Promise<Record<string, unknown>> {
+export async function stageViewer(sourceRoot: string, outputDir: string, revision: string | null = null, releaseTag: string | null = null, recordedReport?: ScenarioReport): Promise<Record<string, unknown>> {
   if (releaseTag !== null && !/^v1\.0\.0-alpha\.(0|[1-9][0-9]*)$/.test(releaseTag)) throw new Error('Invalid viewer release tag');
   if (revision !== null && !/^[0-9a-f]{1,40}$/.test(revision)) throw new Error('Invalid source revision');
   const root = resolve(sourceRoot);
@@ -57,11 +58,15 @@ export async function stageViewer(sourceRoot: string, outputDir: string, revisio
   html = html.replace('<head>', `<head>\n  <meta http-equiv="Content-Security-Policy" content="${csp}">\n  <meta name="referrer" content="no-referrer">`);
   html = html.replace('</head>', `  <meta name="collective-mode" content="viewer">\n  <meta name="collective-revision" content="${revision ?? ''}">\n  <meta name="collective-release" content="${releaseTag?.slice(1) ?? ''}">\n</head>`);
   if (!html.includes('name="collective-mode" content="viewer"')) throw new Error('Could not set viewer mode');
+  const report = recordedReport ?? await runScenario({ mode: 'recorded' });
+  const reportJson = JSON.stringify(report).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  html = html.replace('</body>', `  <script type="application/json" id="recorded-scenario-report">${reportJson}</script>\n</body>`);
   copied.set('index.html', Buffer.from(html));
   await mkdir(output, { recursive: false });
   const manifest: Record<string, unknown> = {
     schema_version: 1,
     mode: 'viewer',
+    report: { run_id: report.run_id, data: report.labels.data, network: report.labels.network, mode: report.labels.mode },
     revision,
     release_tag: releaseTag,
     files: Object.fromEntries([...copied].map(([name, content]) => [name, { sha256: digest(content), bytes: content.byteLength }])),
@@ -79,6 +84,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   const outArg = process.argv[2] ?? firebase.hosting.public;
   if (resolve(root, outArg) !== resolve(root, firebase.hosting.public)) throw new Error('OUTPUT_DIR must match firebase.json hosting.public');
   const revision = await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root }).then((result) => result.stdout.trim()).catch(() => null);
-  const manifest = await stageViewer(root, outArg, revision, process.env.VIEWER_RELEASE_TAG ?? null);
+  const recordedReport = await runScenario({ mode: 'recorded' });
+  const manifest = await stageViewer(root, outArg, revision, process.env.VIEWER_RELEASE_TAG ?? null, recordedReport);
   console.log(JSON.stringify({ output: outArg, mode: 'viewer', revision, assets: Object.keys(manifest.files as object) }));
 }

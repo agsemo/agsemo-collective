@@ -2,6 +2,9 @@ import { SAMPLE_REPORT } from './fixture.js';
 import { deploymentMode, capabilitiesForMode } from './mode.js';
 import {
   adaptDemoReport,
+  adaptAutonomousReport,
+  isAutonomousReport,
+  parseAutonomousBundle,
   parseConsoleReport,
   type AccountingState,
   type BenchmarkMetric,
@@ -785,10 +788,18 @@ function setTabCount(key: ViewKey, label: string): void {
 
 /* ---------- State, loading and export ---------- */
 
-let current: ConsoleReport = SAMPLE_REPORT;
-let currentIsSample = true;
+function stagedScenario(): { report: ConsoleReport; source: unknown } | null {
+  const element = document.getElementById('recorded-scenario-report');
+  if (!element) return null;
+  const source: unknown = JSON.parse(element.textContent ?? '');
+  return { report: parseConsoleReport(source), source };
+}
+
+const staged = stagedScenario();
+let current: ConsoleReport = staged?.report ?? SAMPLE_REPORT;
+let currentIsSample = staged === null;
 let currentIsImported = false;
-let sourceReport:unknown = SAMPLE_REPORT;
+let sourceReport:unknown = staged?.source ?? SAMPLE_REPORT;
 // Every new user action invalidates pending responses from earlier actions.
 let actionGeneration = 0;
 const capabilities = capabilitiesForMode(deploymentMode());
@@ -823,11 +834,13 @@ function render(report: ConsoleReport, isSample: boolean, imported=false): void 
   renderLabels(report);
   renderBanner(report, isSample, imported);
   const origin = document.getElementById('report-source');
-  if (origin) origin.textContent = imported ? (isSample ? 'Imported example · unverified' : 'Imported file · unverified') : isSample ? 'Example report' : 'Current scenario report';
+  if (origin) origin.textContent = imported ? (isSample ? 'Imported example · unverified' : 'Imported file · unverified') : isSample ? 'Example report' : staged ? 'Recorded synthetic scenario' : 'Current scenario report';
   const importName = document.getElementById('import-name');
   if (importName && !imported) importName.textContent = '';
   const reset = document.getElementById('reset-example');
   if (reset) reset.hidden = isSample && !imported;
+  const resetRecorded = document.getElementById('reset-recorded');
+  if (resetRecorded) resetRecorded.hidden = staged === null || (!imported && report === staged.report);
   renderTimeline(byId('view-timeline'), report);
   renderCapsules(byId('view-capsules'), report);
   renderTransfer(byId('view-transfer'), report);
@@ -851,6 +864,7 @@ function setStatus(message: string, isError = false): void {
 
 // Accepts the console report, or the legacy demo report which gets adapted.
 export function parseReportResponse(value: unknown): { report: ConsoleReport; adapted: boolean } {
+  if (isAutonomousReport(value)) return { report: adaptAutonomousReport(value), adapted: true };
   if (typeof value === 'object' && value !== null && 'labels' in value) {
     return { report: parseConsoleReport(value), adapted: false };
   }
@@ -950,7 +964,16 @@ function resetExample(view: ViewKey = 'timeline'): void {
   sourceReport = SAMPLE_REPORT;
   render(SAMPLE_REPORT, true);
   selectTab(view, false);
-  setStatus('');
+  setStatus('Showing invented example data, no run was executed');
+}
+
+function resetRecorded(): void {
+  if (!staged) return;
+  beginAction();
+  sourceReport = staged.source;
+  render(staged.report, false);
+  selectTab('timeline', false);
+  setStatus('Showing a recorded synthetic run generated locally for this viewer. No network request is made.');
 }
 
 function initialView(): ViewKey {
@@ -959,9 +982,9 @@ function initialView(): ViewKey {
 }
 
 buildTabs();
-render(SAMPLE_REPORT, true);
+render(current, currentIsSample);
 selectTab(initialView(), false);
-setStatus('');
+setStatus(staged ? 'Showing a recorded synthetic run generated locally for this viewer. No network request is made.' : '');
 updateRunAvailability();
 window.addEventListener('hashchange', () => {
   const wanted = initialView();
@@ -976,6 +999,7 @@ document.getElementById('explore-example')?.addEventListener('click', () => {
   byId('view-transfer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
 });
 document.getElementById('reset-example')?.addEventListener('click', () => resetExample());
+document.getElementById('reset-recorded')?.addEventListener('click', resetRecorded);
 document.getElementById('download-example')?.addEventListener('click', downloadExample);
 document.getElementById('export-report')?.addEventListener('click', exportBundle);
 
@@ -987,6 +1011,16 @@ byId('import').addEventListener('change',async event=>{
   if(file.size>2*1024*1024)throw Error('Evidence file exceeds 2 MB');
   const parsed:unknown=JSON.parse(await file.text());
   if(!isCurrentAction(generation))return;
+  if(typeof parsed==='object'&&parsed!==null&&'bundle_format' in parsed&&parsed.bundle_format==='agsemo-autonomous-evidence/1'){
+   const autonomous=parseAutonomousBundle(parsed);
+   sourceReport=autonomous.source;
+   render(autonomous.report,false,true);
+   const importName=document.getElementById('import-name');
+   if(importName)importName.textContent=`${file.name} · imported, unverified`;
+   setStatus(`Opened ${file.name} locally`);
+   if(isCurrentAction(generation))input.value='';
+   return;
+  }
   const isBundle=typeof parsed==='object'&&parsed!==null&&'bundle_format' in parsed&&parsed.bundle_format==='agsemo-console-evidence/1';
   const source=isBundle?('source_report' in parsed?parsed.source_report:('report' in parsed?parsed.report:parsed)):parsed;
   const loaded=parseReportResponse(source);

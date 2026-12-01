@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { stageViewer } from '../scripts/stage-viewer.mts';
+import { runScenario } from '../src/scenario.mts';
 
 const inputs = [
   ['web/index.html', '<!doctype html><html><head></head><body><a href="/">Home</a><link rel="stylesheet" href="/style.css"><script src="/app.js" type="module"></script></body></html>'],
@@ -30,7 +31,8 @@ test('stages only the allowlisted browser files with viewer mode and content man
   const parent = await mkdtemp(join(tmpdir(), 'collective-stage-output-'));
   const out = join(parent, 'viewer-dist');
   try {
-    const manifest = await stageViewer(root, out, 'abc123', 'v1.0.0-alpha.0');
+    const recorded = await runScenario({ seed: 'viewer-stage-test', mode: 'recorded' });
+    const manifest = await stageViewer(root, out, 'abc123', 'v1.0.0-alpha.0', recorded);
     const names = (await readdir(out)).sort();
     assert.deepEqual(names, ['app.js', 'deployment.json', 'fixture.js', 'index.html', 'mode.js', 'report.js', 'style.css', 'social-preview.png'].sort());
     const html = await readFile(join(out, 'index.html'), 'utf8');
@@ -46,14 +48,19 @@ test('stages only the allowlisted browser files with viewer mode and content man
     assert.equal(manifest.release_tag, 'v1.0.0-alpha.0');
     assert.match(html, /name="collective-release" content="1.0.0-alpha.0"/);
     assert.match(html, /name="collective-revision" content="abc123"/);
-    await assert.rejects(() => stageViewer(root, join(parent, 'bad-tag'), 'abc123', 'unsafe"tag'), /Invalid viewer release tag/);
+    const embedded = html.match(/<script type="application\/json" id="recorded-scenario-report">([\s\S]*?)<\/script>/);
+    assert.ok(embedded, 'recorded scenario is embedded as inert JSON');
+    assert.deepEqual(JSON.parse(embedded[1]), JSON.parse(JSON.stringify(recorded)));
+    assert.doesNotMatch(embedded[1], /[<&]/, 'embedded JSON cannot terminate its element or begin markup');
+    assert.deepEqual(manifest.report, { run_id: recorded.run_id, data: 'synthetic', network: 'none', mode: 'recorded' });
+    await assert.rejects(() => stageViewer(root, join(parent, 'bad-tag'), 'abc123', 'unsafe"tag', recorded), /Invalid viewer release tag/);
     const deployment = JSON.parse(await readFile(join(out, 'deployment.json'), 'utf8'));
     for (const name of names.filter((name) => name !== 'deployment.json')) {
       const content = await readFile(join(out, name));
       assert.equal(deployment.files[name].sha256, createHash('sha256').update(content).digest('hex'));
       assert.equal(deployment.files[name].bytes, content.byteLength);
     }
-    await assert.rejects(() => stageViewer(root, out), /EEXIST/);
+    await assert.rejects(() => stageViewer(root, out, null, null, recorded), /EEXIST/);
   } finally {
     await rm(root, { recursive: true, force: true });
     await rm(parent, { recursive: true, force: true });
