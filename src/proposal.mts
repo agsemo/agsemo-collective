@@ -18,7 +18,7 @@ Operations:
 set: {"op":"set","name":"x","value":EXPRESSION} writes state.x
 call: {"op":"call","operation_id":ID,"params":EXPRESSION,"save_as":"x"} writes results.x
 append: {"op":"append","name":"x","value":EXPRESSION,"max_items":1000} appends an array to an existing state.x array
-repeat_until: {"op":"repeat_until","max_iterations":100,"steps":[OPERATIONS],"until":PREDICATE} runs steps BEFORE checking until
+repeat_until: {"op":"repeat_until","max_iterations":100,"steps":[OPERATIONS],"until":PREDICATE} runs steps, then STOPS if until is true, otherwise repeats
 assert: {"op":"assert","test":PREDICATE} fails unless true
 return: {"op":"return","value":EXPRESSION} must be the final top-level step
 Names are plain identifiers, state and results are distinct namespaces
