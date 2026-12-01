@@ -327,6 +327,19 @@ node scripts/transfer-suite.mts /tmp/collective-proposal/proposal.json /tmp/coll
 
 This evaluates the frozen procedure on 30 deterministic synthetic cases with different categories and pagination boundaries, failures retain connector call counts
 
+The optional third argument sets the tool-call limit from 1 to 1000, default 1000, the chosen limit is recorded in the report
+
+To reproduce the supplied example's strict-budget rejection and aligned-budget result, use two new output files:
+
+```sh
+node scripts/transfer-suite.mts examples/model-procedure.json /tmp/transfer-budget-100.json 100
+node scripts/transfer-suite.mts examples/model-procedure.json /tmp/transfer-budget-1000.json 1000
+```
+
+At 100 the unchanged procedure is rejected on all 30 cases before connector calls because its declared static call bound is 101, at 1000 it passes all 30 cases
+
+The command writes a report even when cases fail, inspect `successes`, `total`, `execution_limits` and each case error, existing output files are never overwritten
+
 The public fixture generator is not a secret benchmark, this check does not measure a model baseline or generalization to other task families
 
 ## Durable provenance graphs
