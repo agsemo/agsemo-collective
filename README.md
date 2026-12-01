@@ -151,9 +151,11 @@ Use a new output directory for each experiment, existing directories are rejecte
 
 `COLLECTIVE_MODEL_THINKING=true` or `false` explicitly selects the model thinking mode when supported, omitting it keeps the model default, the choice is recorded in every request
 
-Up to three attempts receive author-runtime errors, each request, installed model digest, response and token count is retained, no transfer feedback enters the repair loop
+By default up to three attempts receive author-runtime errors, `COLLECTIVE_AUTHOR_ATTEMPTS` permits a declared budget from one to eight attempts, each request, attempt budget, installed model digest, response and token count is retained, no transfer feedback enters the repair loop
 
 `COLLECTIVE_GENERATION_FORMAT=json` selects JSON-only generation instead of the default schema grammar, the chosen format is recorded in each request
+
+`COLLECTIVE_MODEL_API=chat` uses the [Ollama chat API](https://docs.ollama.com/api/chat) with separate system, task, previous-answer and repair-feedback messages, the default `generate` mode uses one prompt
 
 Generation uses the [Ollama generate API](https://docs.ollama.com/api/generate)
 
