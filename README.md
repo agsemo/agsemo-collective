@@ -127,7 +127,35 @@ Capsule publication, listing, revocation and outcome recording require both tena
 
 The lower-level transaction and outbox methods are trusted tenant-worker primitives, they must not be exposed directly to untrusted clients
 
-Trust configuration is supplied by the caller, loading a public key from an untrusted capsule does not make it trusted
+### Operator-configured trust for memory search
+
+`scripts/search-memory.mts` loads an operator-managed trust file for each search. The file is an allowlist of public Ed25519 SPKI keys; keys embedded in capsules or reports are never added to it. Keep the file under operator control and outside the repository. The loader leaves evidence mode at `CollectiveMemory`'s default, `synthetic`.
+
+The JSON schema is:
+
+```json
+{
+  "version": 1,
+  "authors": {
+    "author-id": "-----BEGIN PUBLIC KEY-----\n<base64 SPKI public key>\n-----END PUBLIC KEY-----"
+  },
+  "checkers": {
+    "checker-id": "-----BEGIN PUBLIC KEY-----\n<base64 SPKI public key>\n-----END PUBLIC KEY-----"
+  },
+  "revoked": ["retired-key-id"]
+}
+```
+
+Replace the placeholders with public Ed25519 SPKI PEM values. Author and checker IDs must be unique, and the same public key cannot appear under multiple IDs. The loader rejects private keys, other key types, duplicate fields or IDs, malformed JSON, and unknown fields. Revoked IDs are excluded from both registries.
+
+Run an operator search with a context JSON file:
+
+```sh
+DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+TRUST_CONFIG_PATH=/secure/operator/memory-trust.json \
+MEMORY_TENANT=tenant-a MEMORY_COLLECTIVE=inventory-team \
+node scripts/search-memory.mts context.json
+```
 
 `dispatchEvents` delivers leased outbox records to an application callback and acknowledges successful handling, consumers must deduplicate by `event_id` because a crash after handling can cause redelivery
 

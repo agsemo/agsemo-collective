@@ -3,7 +3,12 @@ import type {Principal} from '../../src/identity.mts';
 import {runDemo} from '../../src/demo.mts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {generateKeyPairSync,randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
 import {MemoryStorage} from '../../src/storage.mts';
@@ -32,6 +37,26 @@ test('PostgreSQL enforces tenant isolation, immutable versions and durable revoc
   const attestation=signAttestation(capsule,{casesPassed:1,casesTotal:1,mode:'synthetic',checkerId:'checker'},checker.privateKey);
   await storage.publish(access,capsule,attestation,{keys:new Map([['author',author.publicKey]]),checkerKeys:new Map([['checker',checker.publicKey]])});
   const trust={keys:new Map([['author',author.publicKey]]),checkerKeys:new Map([['checker',checker.publicKey]])};
+  const configDir=await mkdtemp(join(tmpdir(),'collective-trust-'));
+  try{
+   const trustPath=join(configDir,'trust.json'),contextPath=join(configDir,'context.json');
+   const config={version:1,authors:{author:author.publicKey.export({type:'spki',format:'pem'}).toString()},checkers:{checker:checker.publicKey.export({type:'spki',format:'pem'}).toString()},revoked:[] as string[]};
+   await writeFile(trustPath,JSON.stringify(config));await writeFile(contextPath,JSON.stringify(capsule.environment));
+   const command=fileURLToPath(new URL('../../scripts/search-memory.mts',import.meta.url));
+   const env={...process.env,DATABASE_URL:appUrl.toString(),TRUST_CONFIG_PATH:trustPath,MEMORY_TENANT:tenant,MEMORY_COLLECTIVE:access.collective};
+   const search=async(overrides:Record<string,string>={})=>JSON.parse((await promisify(execFile)(process.execPath,[command,contextPath],{env:{...env,...overrides},timeout:15000})).stdout);
+   const restored=await search();assert.equal(restored.identity_trust,'operator-configured');assert.deepEqual(restored.capsules.map((c:{capsule_id:string})=>c.capsule_id),[id]);
+   assert.deepEqual((await search({MEMORY_COLLECTIVE:'other-team'})).capsules,[]);
+   assert.deepEqual((await search({MEMORY_TENANT:randomUUID()})).capsules,[]);
+   for(const revoked of ['author','checker']){
+    await writeFile(trustPath,JSON.stringify({...config,revoked:[revoked]}));
+    assert.deepEqual((await search()).capsules,[]);
+   }
+   const unknownAuthor=generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'pem'}).toString();
+   await writeFile(trustPath,JSON.stringify({...config,authors:{author:unknownAuthor}}));
+   assert.deepEqual((await search()).capsules,[]);
+   await writeFile(trustPath,'{}');await assert.rejects(search());
+  }finally{await rm(configDir,{recursive:true,force:true});}
   assert.equal((await new MemoryStorage(pool).search(capsule.environment,{tenant,collective:'team'},trust)).length,1);
   assert.equal((await storage.search(capsule.environment,{tenant,collective:'team'},{...trust,revokedKeys:new Set(['checker'])})).length,0);
   assert.equal((await storage.list(access)).length,1);assert.equal((await storage.list({...access,tenant:randomUUID()})).length,0);
