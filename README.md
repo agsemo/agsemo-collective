@@ -380,3 +380,21 @@ node scripts/read-scenario.mts RUN_ID
 A missing run and a run in another scope both fail as not found
 
 The fixture connectors make no external inventory or payment calls, provenance persistence connects to PostgreSQL
+
+## Local paired recipient pilot
+
+Run a small comparison against an already installed local Ollama model, no model is downloaded and no Telegraph request is made:
+
+```sh
+COLLECTIVE_LOCAL_MODEL=qwen2.5-coder:7b node scripts/model-pair.mts recipient-pilot 3
+```
+
+The output directory must be new, three pairs allow at most six generation requests, each arm gets one fresh chat request with the same model, public contract, generation budget and runtime limits
+
+The only prompt difference is the frozen previously verified procedure supplied to the with-capsule arm, neither arm receives source rows or oracle feedback, arm order alternates and failures are not repaired
+
+Requests, raw responses, local model metadata, token counters, timing, execution results and the author-check artifact are retained, an uncertain request outcome stops the pilot without retry
+
+The report compares recipient generation on one public cursor-pagination fixture family, it is not the multi-family scripted benchmark or a complete model evaluation gate
+
+Original generation cost for the supplied native-agent procedure is unknown, recipient tokens and timing do not establish total monetary savings, cold-start and amortized costs remain unknown
