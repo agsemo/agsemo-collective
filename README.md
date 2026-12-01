@@ -94,7 +94,7 @@ A and B are roles operated by the same team, all inventory data and outcome evid
 
 The default demo uses ephemeral memory, setting `DATABASE_URL` enables PostgreSQL persistence for signed capsules, outcomes and revocations
 
-The application role must not be a superuser or bypass RLS, production authentication and an outbox dispatcher remain unfinished
+The application role must not be a superuser or bypass RLS, production authentication remains unfinished
 
 The Telegraph module contains discovery and budget primitives, a live paid request and its contribution to task completion remain unverified
 
@@ -187,7 +187,34 @@ MEMORY_TENANT=tenant-a MEMORY_COLLECTIVE=inventory-team \
 node scripts/search-memory.mts context.json
 ```
 
-`dispatchEvents` delivers leased outbox records to an application callback and acknowledges successful handling, consumers must deduplicate by `event_id` because a crash after handling can cause redelivery
+### Durable publication and revocation notifications
+
+Apply migration `006_outbox_inbox.sql` and grant the restricted application role access to its table, then start the tenant worker using operator-owned configuration:
+
+```sh
+DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+MEMORY_TENANT=tenant-a node scripts/outbox-worker.mts
+```
+
+The worker polls continuously, `OUTBOX_POLL_MS` defaults to 1000 and accepts 50 through 60000, `OUTBOX_BATCH_SIZE` defaults to 20 and accepts 1 through 100
+
+The consumer resolves the collective from the stored capsule version, writes a deduplicated notification and acknowledges its unexpired lease in one transaction, stale leases cannot create notifications
+
+Inspect the latest 100 notifications for an operator-selected collective:
+
+```sh
+DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+MEMORY_TENANT=tenant-a MEMORY_COLLECTIVE=inventory-team \
+node scripts/read-notifications.mts
+```
+
+The inbox enforces tenant and collective RLS, `SIGINT` and `SIGTERM` stop the worker after its current batch and close the connection pool, a restarted worker resumes pending events
+
+This is a durable notification feed, consumers must read it and apply their own invalidation policy, it does not prove that connected clients have acted or cancel already-running work
+
+Unknown or invalid events remain pending and count as failures, retries use the existing 30-second outbox lease, no dead-letter policy or external delivery is implemented
+
+The lower-level `dispatchEvents` callback API remains available, its external consumers must deduplicate by `event_id` because handling and acknowledgement are separate operations
 
 ## Verify an exported report
 

@@ -14,7 +14,7 @@
     "build": "tsc -p tsconfig.web.json",
     "pretest": "npm run build",
     "prestart": "npm run build",
-    "test:db": "node --test test/integration/*.test.mts"
+    "test:db": "node --test --test-concurrency=1 test/integration/*.test.mts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
