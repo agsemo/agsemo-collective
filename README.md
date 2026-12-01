@@ -70,7 +70,7 @@ For the running app, apply the migration with an administrative connection and g
 
 The local demo uses a fixed synthetic tenant, it does not expose a production identity or authorization API
 
-Apply both SQL migrations in filename order before using outbox delivery
+Apply all SQL migrations in filename order before using outbox delivery
 
 `MemoryStorage.search` revalidates stored signatures and attestations against the supplied trusted key registry, expired and revoked capsules are excluded
 
@@ -100,4 +100,8 @@ Each principal has `tenant`, `collective`, `agent` and a `scopes` array containi
 
 Read progress through `GET /v1/operations/{id}` or `GET /v1/tasks/{id}`, another tenant or collective receives `404`
 
-Task operation records and their idempotency keys currently live in process memory, restart recovery for this API remains unfinished, paid acquisition continues to use its separate durable journal
+With `DATABASE_URL`, task operations, results and idempotency keys are stored in PostgreSQL, repeated submissions recover the existing operation after restart
+
+Queued operations resume when the same request is submitted again, an interrupted running operation stays visible for explicit reconciliation and is not automatically repeated
+
+Without `DATABASE_URL`, task operations remain ephemeral, paid acquisition always uses its separate durable journal

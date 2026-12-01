@@ -1,3 +1,5 @@
+import {DurableTaskService} from './durable-tasks.mts';
+import type {Principal} from './identity.mts';
 import {identityResolver,parseCredentials,type Credential} from './identity.mts';
 import {TaskService,TaskError} from './tasks.mts';
 import {Pool} from 'pg';
@@ -9,7 +11,8 @@ import {runDemo} from './demo.mts';
 
 export function createApp({storage,credentials=[]}:{storage?:MemoryStorage;credentials?:Credential[]}={}) {
  const resolveIdentity=identityResolver(credentials);
- const tasks=new TaskService(principal=>runDemo({storage,access:{tenant:principal.tenant,collective:principal.collective}}));
+ const execute=(principal:Principal)=>runDemo({storage,access:{tenant:principal.tenant,collective:principal.collective}});
+ const tasks=storage?new DurableTaskService(storage,execute):new TaskService(execute);
  return createServer(async(req,res)=>{
   const send=(status:number,body:unknown,type='application/json')=>{res.writeHead(status,{'content-type':type,'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'"});res.end(type==='application/json'?JSON.stringify(body):body as string|Buffer);};
   try {
@@ -19,11 +22,11 @@ export function createApp({storage,credentials=[]}:{storage?:MemoryStorage;crede
      if(req.headers['content-type']!=='application/json')return send(415,{error:'JSON required'});
      let body='';for await(const chunk of req){body+=chunk.toString();if(Buffer.byteLength(body)>16384)return send(413,{error:'Payload too large'});}
      let payload:unknown;try{payload=JSON.parse(body);}catch{return send(400,{error:'Invalid JSON'});}
-     const key=req.headers['idempotency-key'];const operation=tasks.submit(principal,typeof key==='string'?key:undefined,payload);
+     const key=req.headers['idempotency-key'];const operation=await tasks.submit(principal,typeof key==='string'?key:undefined,payload);
      return send(202,{operation_id:operation.operation_id,task_id:operation.task_id,state:operation.state});
     }
     const match=req.url.match(/^\/v1\/(?:operations|tasks)\/([a-zA-Z0-9-]+)$/);
-    if(req.method==='GET'&&match)return send(200,tasks.get(principal,match[1]));
+    if(req.method==='GET'&&match)return send(200,await tasks.get(principal,match[1]));
     return send(404,{error:'Not found'});
    }
    if(req.method==='GET'&&req.url==='/health')return send(200,{status:'ok',mode:'local-synthetic'});
