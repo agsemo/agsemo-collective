@@ -6,10 +6,10 @@ const context = {domain:'inventory',contract_version:'v1',contract_digest:'inven
 const access = {tenant:'demo',collective:'inventory-team'};
 const dataset = (prefix,count) => Array.from({length:count},(_,i)=>({id:`${prefix}-${i}`,category:i%3===0?'water':'fire',value:(i*17)%43}));
 
-export async function runDemo() {
+export async function runDemo({proposal,providerEvidence}={}) {
  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
  const memory=new CollectiveMemory({keys:new Map([['demo-author',publicKey]])});
- const procedure=inventoryProcedure(20);
+ const procedure=proposal??inventoryProcedure(20);
  const events=[];
  async function execute(agent,rows,plan,pageSize) {
   const started=performance.now();
@@ -32,5 +32,5 @@ export async function runDemo() {
  try {await executeProcedure({capsule:{steps:[{op:'call',operation_id:'shell.exec',params:{literal:{command:'echo unsafe'}},save_as:'x'}]},registry:{}});}catch {maliciousRejected=true;}
  memory.revoke(capsule.capsule_id,'Contract changed, revalidation required');
  const revokedRejected=memory.search(context,access).length===0;
- return {run_id:randomUUID(),created_at:new Date().toISOString(),mode:'synthetic',origin:'Curated procedure executed on synthetic inventory data',affiliation:'A and B are software roles operated by the same team',limitations:['Procedure is authored in code, not discovered by a model','No model baseline or measured learning benefit','No live Telegraph purchase in this run'],agents:[a,b],capsule,checks:{transfer:b.verification.passed,incompatible:incompatible.length===0,malicious:maliciousRejected,revoked:revokedRejected},outcomes:memory.outcomes(capsule.capsule_id),events,cost:{unit:'connector calls',total:a.trace.calls+b.trace.calls,payment_state:'not_attempted'}};
+ return {run_id:randomUUID(),created_at:new Date().toISOString(),mode:'synthetic',origin:proposal?'External procedure executed on synthetic inventory data':'Curated procedure executed on synthetic inventory data',provider_evidence:providerEvidence??null,affiliation:'A and B are software roles operated by the same team',limitations:[...(proposal?[]:['Procedure is authored in code, not discovered by a model']),'No model baseline or measured learning benefit',...(providerEvidence?['Provider delivery is separate from settlement confirmation']:['No live Telegraph purchase in this run'])],agents:[a,b],capsule,checks:{transfer:b.verification.passed,incompatible:incompatible.length===0,malicious:maliciousRejected,revoked:revokedRejected},outcomes:memory.outcomes(capsule.capsule_id),events,cost:{unit:'connector calls',total:a.trace.calls+b.trace.calls,payment_state:'not_attempted'}};
 }

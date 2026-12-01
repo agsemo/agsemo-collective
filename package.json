@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "check": "node --check src/runtime.mjs && node --check src/memory.mjs && node --check src/telegraph.mjs && node --check src/demo.mjs && node --check src/server.mjs && node --check web/app.js",
+    "check": "node --check src/runtime.mjs && node --check src/memory.mjs && node --check src/telegraph.mjs && node --check src/demo.mjs && node --check src/server.mjs && node --check web/app.js && node --check src/purchase.mjs && node --check src/proposal.mjs && node --check scripts/live.mjs",
     "start": "node src/server.mjs"
   }
 }
