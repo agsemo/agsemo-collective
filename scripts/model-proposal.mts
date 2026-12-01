@@ -13,13 +13,15 @@ const prompt=publicProcedurePrompt()+' Task: export every full inventory record 
 const tags:unknown=await (await fetch('http://127.0.0.1:11434/api/tags')).json();
 if(!isRecord(tags)||!Array.isArray(tags.models))throw Error('Local model catalog unavailable');
 const selected=tags.models.find(m=>isRecord(m)&&m.name===model);if(!isRecord(selected)||typeof selected.digest!=='string')throw Error('Model not installed');
+const formatMode=process.env.COLLECTIVE_GENERATION_FORMAT??'schema';
+if(!['schema','json'].includes(formatMode))throw Error('COLLECTIVE_GENERATION_FORMAT must be schema or json');
 const attempts=[];
 let currentPrompt=prompt;
 let proposal:ReturnType<typeof parseProposal>|undefined;
 // Feedback uses only author data; transfer data is never part of repair feedback.
 const authorRows=Array.from({length:11},(_,i)=>({id:`author-${i}`,category:i%3===0?'water':'fire',value:(i*17)%43}));
 for(let attempt=1;attempt<=3;attempt++) {
- const request={model,prompt:currentPrompt,format:procedureSchema,stream:false,options:{temperature:0,seed:42,num_predict:2048,num_ctx:4096}};
+ const request={model,prompt:currentPrompt,format:formatMode==='schema'?procedureSchema:'json',stream:false,options:{temperature:0,seed:42,num_predict:2048,num_ctx:4096}};
  const attemptDirectory=join(output,`attempt-${attempt}`);await mkdir(attemptDirectory,{recursive:true});
  await writeFile(join(attemptDirectory,'request.json'),JSON.stringify({request,model_digest:selected.digest,prompt_hash:createHash('sha256').update(currentPrompt).digest('hex')},null,2));
  let body:unknown;

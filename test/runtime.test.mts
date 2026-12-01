@@ -21,3 +21,9 @@ test('rejects nested missing params and nonterminal returns',async()=>{
  await assert.rejects(executeProcedure({capsule:{steps:[{op:'call',operation_id:'x',save_as:'p',params:{object:{cursor:{ref:['state','absent']}}}},{op:'return',value:1}]},registry:{x:()=>1}}),/Missing/);
  await assert.rejects(executeProcedure({capsule:{steps:[{op:'return',value:1},{op:'set',name:'x',value:2}]}}),/final/);
 });
+test('adds safe operation and target context to missing-reference and append failures',async()=>{
+ const missing={steps:[{op:'call',operation_id:'x',save_as:'page',params:{object:{token:{ref:['state','secret']}}}},{op:'return',value:1}]};
+ await assert.rejects(executeProcedure({capsule:missing,registry:{x:()=>1}}),e=>e instanceof Error&&/Missing/.test(e.message)&&/op=call save_as=page/.test(e.message)&&!/secret/.test(e.message));
+ const append={steps:[{op:'set',name:'rows',value:{literal:'not-an-array'}},{op:'append',name:'rows',value:{literal:[]}}, {op:'return',value:1}]};
+ await assert.rejects(executeProcedure({capsule:append}),/append requires arrays .*op=append name=rows/);
+});

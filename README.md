@@ -15,7 +15,9 @@ npm test
 npm start
 ```
 
-Open `http://127.0.0.1:3000`, select **Run transfer**, then inspect or export the evidence
+Open `http://127.0.0.1:3000`, select Run transfer, then inspect or export the evidence
+
+Inspect saved evidence loads a local JSON file up to 2 MB without uploading it, imported results are unverified claims until checked with the offline verifier
 
 ## What the demo checks
 
@@ -27,7 +29,7 @@ Open `http://127.0.0.1:3000`, select **Run transfer**, then inspect or export th
 
 ## Current limits
 
-The procedure is authored in code, model-driven discovery and a fair model baseline are not implemented
+The built-in procedure is authored in code, local model proposal experiments are available but successful discovery and a fair model baseline remain unverified
 
 A and B are roles operated by the same team, all inventory data and outcome evidence are synthetic
 
@@ -116,6 +118,20 @@ node scripts/model-proposal.mts /tmp/collective-proposal
 
 The default model is `qwen2.5-coder:7b`, override it with `COLLECTIVE_LOCAL_MODEL`, the script does not download models
 
-It records the request, installed model digest, response and verification result or failure, generation uses the [Ollama generate API](https://docs.ollama.com/api/generate)
+Up to three attempts receive author-runtime errors, each request, installed model digest, response and token count is retained, no transfer feedback enters the repair loop
+
+`COLLECTIVE_GENERATION_FORMAT=json` selects JSON-only generation instead of the default schema grammar, the chosen format is recorded in each request
+
+Generation uses the [Ollama generate API](https://docs.ollama.com/api/generate)
 
 A successful local run does not satisfy the live Telegraph purchase gate and does not establish a paired model benchmark result
+
+## Frozen transfer suite
+
+```sh
+node scripts/transfer-suite.mts /tmp/collective-proposal/proposal.json /tmp/collective-transfer-suite.json
+```
+
+This evaluates the frozen procedure on 30 deterministic synthetic cases with different categories and pagination boundaries, failures retain connector call counts
+
+The public fixture generator is not a secret benchmark, this check does not measure a model baseline or generalization to other task families

@@ -69,14 +69,14 @@ export async function executeProcedure({capsule,input={},registry={},limits={}}:
  const state:Record<string,Json>=Object.create(null),results:Record<string,Json>=Object.create(null),trace={calls:0,steps:0};
  const ctx:Context={input:structuredClone(input),state,results};let returned:Value|undefined;
  const bounded=(v:unknown):Json=>{assertJson(v);const visit=(x:Json)=>{if(Array.isArray(x)&&x.length>cap.maxItems)throw Error('Connector output item budget exceeded');if(x&&typeof x==='object')Object.values(x).forEach(visit);};visit(v);if(Buffer.byteLength(JSON.stringify(v))>cap.maxBytes)throw Error('Connector output byte budget exceeded');return structuredClone(v);};
- async function run(steps:Step[]):Promise<void>{for(const s of steps){if(++trace.steps>cap.maxSteps)throw Error('Step budget exceeded');switch(s.op){
+ async function run(steps:Step[],path='steps'):Promise<void>{for(const [index,s] of steps.entries()){const stepPath=`${path}[${index}]`;if(++trace.steps>cap.maxSteps)throw Error('Step budget exceeded');try{switch(s.op){
   case 'set':{const v=value(s.value,ctx);if(v===MISSING)throw Error('Missing set value');state[s.name!]=bounded(v);break;}
   case 'call':{const params=bounded(value(s.params??{literal:{}},ctx));if(trace.calls>=cap.maxToolCalls)throw Error('Tool-call budget exceeded');trace.calls++;results[s.save_as!]=bounded(await registry[s.operation_id!](params));break;}
   case 'append':{const target=state[s.name!],items=value(s.value,ctx);if(!Array.isArray(target)||!Array.isArray(items))throw Error('append requires arrays');if(target.length+items.length>Math.min(cap.maxItems,s.max_items??cap.maxItems))throw Error('Item budget exceeded');target.push(...structuredClone(items));break;}
-  case 'repeat_until':{let done=false;for(let i=0;i<s.max_iterations!;i++){await run(s.steps!);if(evaluate(s.until,ctx)){done=true;break;}}if(!done)throw Error('repeat_until exhausted');break;}
+  case 'repeat_until':{let done=false;for(let i=0;i<s.max_iterations!;i++){await run(s.steps!,`${stepPath}.steps`);if(evaluate(s.until,ctx)){done=true;break;}}if(!done)throw Error('repeat_until exhausted');break;}
   case 'assert':if(!evaluate(s.test,ctx))throw Error(s.message??'Assertion failed');break;
   case 'return':returned=value(s.value,ctx);if(returned===MISSING)throw Error('Missing return value');break;
- }}}
+ }}catch(error){const detail=error instanceof Error?error.message:'Unknown execution error';const target=s.name?` name=${s.name}`:s.save_as?` save_as=${s.save_as}`:'';throw new Error(`${detail} (step ${stepPath} op=${s.op}${target})`,{cause:error});}}}
  await run(capsule.steps);if(returned===undefined||returned===MISSING)throw Error('Procedure did not return');return {result:returned,trace};
 }
 export function createInventoryFixture({version='v1',items=[{id:'a1',category:'fire',value:12},{id:'b2',category:'water',value:7},{id:'c3',category:'fire',value:19},{id:'d4',category:'earth',value:4},{id:'e5',category:'fire',value:15}],pageSize=2}:{version?:string;items?:InventoryRow[];pageSize?:number}={}):InventoryApi {
