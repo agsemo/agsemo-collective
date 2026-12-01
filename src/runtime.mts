@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 export type Json = null | boolean | number | string | Json[] | {[key:string]:Json};
 export type Expression = Json;
 export interface Step {op:'set'|'call'|'append'|'repeat_until'|'assert'|'return';name?:string;value?:Expression;operation_id?:string;params?:Expression;save_as?:string;max_items?:number;max_iterations?:number;steps?:Step[];until?:Expression;test?:Expression;message?:string}
@@ -7,6 +8,36 @@ export type Registry = Record<string,(params:Json)=>Json|Promise<Json>>;
 export interface InventoryRow {id:string;category:string;value?:number}
 export interface InventoryPage {data:InventoryRow[];next_cursor:string|null;version:string}
 export interface InventoryApi {version?:string;list(params?:{cursor?:string|null;limit?:number}):Promise<InventoryPage>}
+// Structured, observable actions emitted while a procedure runs. Events carry digests and bounded copies only.
+export type RunEvent=
+ |{type:'step_started';seq:number;op:Step['op'];path:number[];iteration:number|null}
+ |{type:'call';seq:number;path:number[];operation_id:string;save_as:string;params_digest:string;params:Json|null;params_truncated:boolean;result_digest:string;result_size:number;result:Json;duration_ms:number}
+ |{type:'call_failed';seq:number;path:number[];operation_id:string;params_digest:string;error:string;duration_ms:number}
+ |{type:'assertion';seq:number;path:number[];passed:boolean;message:string|null}
+ |{type:'loop';seq:number;path:number[];iterations:number;max_iterations:number;exhausted:boolean}
+ |{type:'outcome';seq:number;ok:true;result_digest:string;calls:number;steps:number}
+ |{type:'outcome';seq:number;ok:false;error:string};
+export type RunEventListener=(event:RunEvent)=>void;
+type EventBody=RunEvent extends infer E?E extends RunEvent?Omit<E,'seq'>:never:never;
+type Emit=(event:EventBody)=>void;
+const EVENT_PARAMS_BYTES=4096,EVENT_TEXT_CHARS=300;
+export function canonicalJson(v:Json):string{
+ if(Array.isArray(v))return `[${v.map(canonicalJson).join(',')}]`;
+ if(v!==null&&typeof v==='object')return `{${Object.keys(v).sort().map(k=>`${JSON.stringify(k)}:${canonicalJson(v[k])}`).join(',')}}`;
+ return JSON.stringify(v);
+}
+export const jsonDigest=(v:Json):string=>createHash('sha256').update(canonicalJson(v)).digest('hex');
+function makeEmitter(listener:RunEventListener|undefined):Emit|undefined{
+ if(listener===undefined)return undefined;
+ let seq=0;
+ return event=>{
+  // A faulty observer must never change what the procedure does.
+  try{
+   const out:unknown=listener({...event,seq:seq++}as RunEvent);
+   if(out&&typeof (out as Promise<unknown>).then==='function')(out as Promise<unknown>).then(undefined,()=>undefined);
+  }catch{}
+ };
+}
 const MISSING=Symbol('missing');
 type Value=Json|typeof MISSING;
 type Context=Record<string,Json>;
@@ -59,7 +90,18 @@ function inspect(steps:Step[],registry:Registry,limits:Limits,depth=0):{calls:nu
  }
  return {calls,count};
 }
-export async function executeProcedure({capsule,input={},registry={},limits={}}:{capsule:unknown;input?:Json;registry?:Registry;limits?:Partial<Limits>}) {
+export async function executeProcedure({capsule,input={},registry={},limits={},onEvent}:{capsule:unknown;input?:Json;registry?:Registry;limits?:Partial<Limits>;onEvent?:RunEventListener}) {
+ const emit=makeEmitter(onEvent);
+ try{
+  const out=await execute({capsule,input,registry,limits},emit);
+  emit?.({type:'outcome',ok:true,result_digest:jsonDigest(out.result),calls:out.trace.calls,steps:out.trace.steps});
+  return out;
+ }catch(error){
+  emit?.({type:'outcome',ok:false,error:String(error instanceof Error?error.message:error).slice(0,EVENT_TEXT_CHARS)});
+  throw error;
+ }
+}
+async function execute({capsule,input,registry,limits}:{capsule:unknown;input:Json;registry:Registry;limits:Partial<Limits>},emit:Emit|undefined) {
  const cap:Limits={maxToolCalls:1000,maxSteps:1000,maxItems:1000,maxBytes:1048576,maxDepth:8,...limits};
  for(const limit of Object.values(cap))if(!Number.isSafeInteger(limit)||limit<1)throw Error('Limits must be positive finite integers');
  assertProcedure(capsule);
@@ -69,12 +111,36 @@ export async function executeProcedure({capsule,input={},registry={},limits={}}:
  const state:Record<string,Json>=Object.create(null),results:Record<string,Json>=Object.create(null),trace={calls:0,steps:0};
  const ctx:Context={input:structuredClone(input),state,results};let returned:Value|undefined;
  const bounded=(v:unknown):Json=>{assertJson(v);const visit=(x:Json)=>{if(Array.isArray(x)&&x.length>cap.maxItems)throw Error('Connector output item budget exceeded');if(x&&typeof x==='object')Object.values(x).forEach(visit);};visit(v);if(Buffer.byteLength(JSON.stringify(v))>cap.maxBytes)throw Error('Connector output byte budget exceeded');return structuredClone(v);};
- async function run(steps:Step[]):Promise<void>{for(const s of steps){if(++trace.steps>cap.maxSteps)throw Error('Step budget exceeded');switch(s.op){
+ async function run(steps:Step[],path:number[]=[],iteration:number|null=null):Promise<void>{for(const [index,s] of steps.entries()){if(++trace.steps>cap.maxSteps)throw Error('Step budget exceeded');const here=[...path,index];emit?.({type:'step_started',op:s.op,path:here,iteration});switch(s.op){
   case 'set':{const v=value(s.value,ctx);if(v===MISSING)throw Error('Missing set value');state[s.name!]=bounded(v);break;}
-  case 'call':{const params=bounded(value(s.params??{literal:{}},ctx));if(trace.calls>=cap.maxToolCalls)throw Error('Tool-call budget exceeded');trace.calls++;results[s.save_as!]=bounded(await registry[s.operation_id!](params));break;}
+  case 'call':{
+   const params=bounded(value(s.params??{literal:{}},ctx));
+   if(trace.calls>=cap.maxToolCalls)throw Error('Tool-call budget exceeded');
+   trace.calls++;
+   // Digest and copy before the call: the connector receives the live params object.
+   const paramsDigest=emit?jsonDigest(params):'',paramsText=emit?canonicalJson(params):'',started=performance.now();
+   let output:Json;
+   try{output=bounded(await registry[s.operation_id!](params));}
+   catch(error){emit?.({type:'call_failed',path:here,operation_id:s.operation_id!,params_digest:paramsDigest,error:String(error instanceof Error?error.message:error).slice(0,EVENT_TEXT_CHARS),duration_ms:performance.now()-started});throw error;}
+   results[s.save_as!]=output;
+   if(emit){
+    const small=Buffer.byteLength(paramsText)<=EVENT_PARAMS_BYTES,text=canonicalJson(output);
+    emit({type:'call',path:here,operation_id:s.operation_id!,save_as:s.save_as!,params_digest:paramsDigest,params:small?JSON.parse(paramsText):null,params_truncated:!small,result_digest:jsonDigest(output),result_size:Buffer.byteLength(text),result:JSON.parse(text),duration_ms:performance.now()-started});
+   }
+   break;
+  }
   case 'append':{const target=state[s.name!],items=value(s.value,ctx);if(!Array.isArray(target)||!Array.isArray(items))throw Error('append requires arrays');if(target.length+items.length>Math.min(cap.maxItems,s.max_items??cap.maxItems))throw Error('Item budget exceeded');target.push(...structuredClone(items));break;}
-  case 'repeat_until':{let done=false;for(let i=0;i<s.max_iterations!;i++){await run(s.steps!);if(evaluate(s.until,ctx)){done=true;break;}}if(!done)throw Error('repeat_until exhausted');break;}
-  case 'assert':if(!evaluate(s.test,ctx))throw Error(s.message??'Assertion failed');break;
+  case 'repeat_until':{
+   let done=false,iterations=0;
+   for(let i=0;i<s.max_iterations!;i++){await run(s.steps!,here,i);iterations=i+1;if(evaluate(s.until,ctx)){done=true;break;}}
+   emit?.({type:'loop',path:here,iterations,max_iterations:s.max_iterations!,exhausted:!done});
+   if(!done)throw Error('repeat_until exhausted');break;
+  }
+  case 'assert':{
+   const passed=evaluate(s.test,ctx);
+   emit?.({type:'assertion',path:here,passed,message:typeof s.message==='string'?s.message.slice(0,EVENT_TEXT_CHARS):null});
+   if(!passed)throw Error(s.message??'Assertion failed');break;
+  }
   case 'return':returned=value(s.value,ctx);if(returned===MISSING)throw Error('Missing return value');break;
  }}}
  await run(capsule.steps);if(returned===undefined||returned===MISSING)throw Error('Procedure did not return');return {result:returned,trace};
