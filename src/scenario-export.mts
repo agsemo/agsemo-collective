@@ -11,6 +11,7 @@ export interface ScenarioManifest {
   source_worktree_clean: boolean | null;
   seed: number | string;
   reproducibility: string;
+  required_environment: string[];
   labels: { data: 'synthetic'; execution: 'scripted'; operator: 'same-operator'; purchase: 'none' };
   files: { 'report.json': { sha256: string; bytes: number } };
 }
@@ -28,6 +29,7 @@ export function createScenarioManifest(report: ScenarioReport, reportJson: strin
     source_worktree_clean: sourceClean,
     seed: report.raw.seed,
     reproducibility: 'The seed reproduces datasets and decisions; timestamps, fresh keys and signatures differ between runs',
+    required_environment: report.raw.provenance.storage==='postgresql'?['SCENARIO_DATABASE_URL','MEMORY_TENANT','MEMORY_COLLECTIVE']:[],
     labels: { data: 'synthetic', execution: 'scripted', operator: 'same-operator', purchase: 'none' },
     files: { 'report.json': { sha256: createHash('sha256').update(reportJson).digest('hex'), bytes: Buffer.byteLength(reportJson) } },
   };

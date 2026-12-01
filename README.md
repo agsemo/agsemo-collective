@@ -265,4 +265,22 @@ Apply `migrations/004_provenance.sql` and grant the restricted application role 
 
 A stale revision fails instead of overwriting another writer, completed snapshots cannot be changed or extended, stored rows are validated again when loaded
 
-The adapter is separate from the built-in scenario, which still constructs its provenance graph in memory
+`runScenario` accepts an optional trusted `access` scope and `provenanceStorage` adapter, each run reads the current head revision, builds a fresh graph and saves it after all scenario work is complete
+
+Earlier snapshots remain immutable and are not merged into the new run, restored dependency edges support the same revocation fan-out calculation
+
+A stale revision or database error rejects the scenario call without returning a success report
+
+The export CLI enables provenance persistence when all three variables are set, a partial configuration is rejected and an absent configuration stays ephemeral
+
+```sh
+SCENARIO_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+MEMORY_TENANT=tenant-a MEMORY_COLLECTIVE=inventory-team \
+node scripts/export-scenario.mts evidence-bundle
+```
+
+Apply the SQL migrations and grant the restricted application role access before enabling this option
+
+PostgreSQL stores the provenance snapshot only, capsule lifecycle records and the scenario report are not atomically persisted with it
+
+The fixture connectors make no external inventory or payment calls, provenance persistence connects to PostgreSQL

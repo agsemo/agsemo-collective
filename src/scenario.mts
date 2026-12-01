@@ -41,6 +41,7 @@ import {
   type Context,
 } from './memory.mts';
 import { ProvenanceGraph, type RevocationFanout } from './provenance.mts';
+import type { ProvenanceStorage } from './provenance-storage.mts';
 import {
   executeProcedure,
   inventoryProcedure,
@@ -351,7 +352,7 @@ export interface ScenarioRaw {
     }>;
     history: LifecycleStatus['history'];
   }>;
-  provenance: { nodes: number; edges: number };
+  provenance: { nodes: number; edges: number; storage: 'postgresql' | 'ephemeral'; revision?: number };
 }
 
 export interface ScenarioReport extends ConsoleReport {
@@ -367,6 +368,10 @@ export interface ScenarioOptions {
   purchases?: PurchaseEntry[];
   // 'live' only when the caller attaches a real, current external call.
   mode?: ModeLabel;
+  // Trusted caller scope for the provenance graph. Defaults to the local demo scope.
+  access?: Access;
+  // Optional durable snapshot adapter. A run saves a new snapshot using revision CAS.
+  provenanceStorage?: Pick<ProvenanceStorage, 'load' | 'save'>;
 }
 
 export const GATE_NAMES = {
@@ -382,9 +387,9 @@ export const GATE_NAMES = {
 // Constants
 // ---------------------------------------------------------------------------
 
-const TENANT = 'demo';
-const COLLECTIVE = 'inventory-team';
-const ACCESS: Access = { tenant: TENANT, collective: COLLECTIVE };
+const DEFAULT_TENANT = 'demo';
+const DEFAULT_COLLECTIVE = 'inventory-team';
+const DEFAULT_ACCESS: Access = { tenant: DEFAULT_TENANT, collective: DEFAULT_COLLECTIVE };
 const OPERATOR = 'demo-operator';
 const CHECKER_ID = 'isolated-checker';
 const PURPOSE = 'inventory-export';
@@ -518,7 +523,7 @@ function mapState(state: LifecycleState): ReportLifecycleState {
   }
 }
 
-function normalizeOptions(options: ScenarioOptions): { seed: string; now: Date | undefined; purchases: PurchaseEntry[]; mode: ModeLabel } {
+function normalizeOptions(options: ScenarioOptions): { seed: string; now: Date | undefined; purchases: PurchaseEntry[]; mode: ModeLabel; access: Access; provenanceStorage?: Pick<ProvenanceStorage, 'load' | 'save'> } {
   if (options === null || typeof options !== 'object') throw new Error('Invalid scenario options');
   const { seed = 'collective-scenario', now, purchases = [], mode = 'recorded' } = options;
   const validSeed = typeof seed === 'number' ? Number.isSafeInteger(seed) : typeof seed === 'string' && seed.length > 0 && seed.length <= 100;
@@ -527,7 +532,12 @@ function normalizeOptions(options: ScenarioOptions): { seed: string; now: Date |
   if (now !== undefined && now.getTime() + VALIDITY_MS <= Date.now()) throw new Error('now is too far in the past');
   if (!Array.isArray(purchases)) throw new Error('Invalid purchases');
   if (mode !== 'recorded' && mode !== 'live') throw new Error('Invalid mode');
-  return { seed: String(seed), now, purchases, mode };
+  const requestedAccess=options.access===undefined?DEFAULT_ACCESS:options.access;
+  if(!requestedAccess||typeof requestedAccess.tenant!=='string'||!requestedAccess.tenant.trim()||typeof requestedAccess.collective!=='string'||!requestedAccess.collective.trim())throw new Error('Invalid scenario access');
+  const access={tenant:requestedAccess.tenant,collective:requestedAccess.collective};
+  const provenanceStorage=options.provenanceStorage;
+  if(provenanceStorage!==undefined&&(!provenanceStorage||typeof provenanceStorage.load!=='function'||typeof provenanceStorage.save!=='function'))throw new Error('Invalid provenance storage');
+  return { seed: String(seed), now, purchases, mode, access, provenanceStorage };
 }
 
 // ---------------------------------------------------------------------------
@@ -547,7 +557,9 @@ interface Shelf {
 }
 
 export async function runScenario(options: ScenarioOptions = {}): Promise<ScenarioReport> {
-  const { seed, now: fixedNow, purchases, mode } = normalizeOptions(options);
+  const { seed, now: fixedNow, purchases, mode, access, provenanceStorage } = normalizeOptions(options);
+  const TENANT=access.tenant,COLLECTIVE=access.collective,ACCESS=access;
+  const expectedProvenanceRevision=provenanceStorage?(await provenanceStorage.load(access)).revision:undefined;
   const clock = (): Date => (fixedNow ? new Date(fixedNow.getTime()) : new Date());
   const runId = randomUUID();
   const createdAt = clock().toISOString();
@@ -571,6 +583,8 @@ export async function runScenario(options: ScenarioOptions = {}): Promise<Scenar
   const dsCHeldout = makeDataset(seed, 'C-heldout', 21, 5, 'fire');
   const dsB2 = makeDataset(seed, 'B2', 35, 7, 'fire');
 
+  // Persisted history is immutable. Each run builds its own graph and snapshots it
+  // with CAS; the previous graph is intentionally not merged into this run.
   const graph = new ProvenanceGraph(TENANT);
   const executions: ScenarioRaw['executions'] = [];
   const details: ScenarioTaskDetail[] = [];
@@ -1435,7 +1449,7 @@ export async function runScenario(options: ScenarioOptions = {}): Promise<Scenar
   ];
 
   const limitations = [
-    'All data is synthetic and the connector is an in-process fixture; no network is used.',
+    'All data is synthetic and the inventory connector is an in-process fixture; no external inventory or payment service is called. When enabled, provenance snapshots are persisted in PostgreSQL.',
     'Agents A, B, C and the checker belong to the same operator; the isolated checker adds process separation only, not independence.',
     'The baseline is a fixed script (scripted baseline), not a model or a human; it is a single paired run, so no statistical claim is made.',
     'No model is involved in this scenario; the procedures are reference procedures authored in code, not discovered by an agent.',
@@ -1491,10 +1505,10 @@ export async function runScenario(options: ScenarioOptions = {}): Promise<Scenar
       [capsuleV1.capsule_id]: lifecycleOf(shelfV1),
       [capsuleV2.capsule_id]: lifecycleOf(shelfV2),
     },
-    provenance: { nodes: graph.nodeCount, edges: graph.edgeCount },
+    provenance: { nodes: graph.nodeCount, edges: graph.edgeCount, storage: provenanceStorage ? 'postgresql' : 'ephemeral' },
   };
 
-  return {
+  const report:ScenarioReport={
     run_id: runId,
     created_at: createdAt,
     labels: { data: 'synthetic', network: 'none', operator: 'same operator', mode },
@@ -1507,4 +1521,9 @@ export async function runScenario(options: ScenarioOptions = {}): Promise<Scenar
     limitations,
     raw,
   };
+  if(provenanceStorage){
+    const revision=await provenanceStorage.save(access,graph,expectedProvenanceRevision!);
+    report.raw.provenance={...report.raw.provenance,revision};
+  }
+  return report;
 }

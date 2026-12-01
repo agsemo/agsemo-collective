@@ -6,6 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {MemoryStorage} from '../../src/storage.mts';
 import {ProvenanceStorage} from '../../src/provenance-storage.mts';
 import {ProvenanceGraph} from '../../src/provenance.mts';
+import {runScenario} from '../../src/scenario.mts';
 const url=process.env.COLLECTIVE_TEST_DATABASE_URL;
 if(!url)throw Error('COLLECTIVE_TEST_DATABASE_URL is required');
 test('provenance snapshots survive restart, isolate scopes and reject stale writers',async()=>{
@@ -51,5 +52,26 @@ test('provenance snapshots survive restart, isolate scopes and reject stale writ
    await c.query('UPDATE provenance_heads SET revision=3 WHERE tenant_id=$1 AND collective_id=$2',[a.tenant,a.collective]);
   });
   await assert.rejects(restarted.load(a),/version/);
+  const scenarioScope={tenant:randomUUID(),collective:'scenario-team'};
+  const report=await runScenario({seed:'persisted-scenario',access:scenarioScope,provenanceStorage:restarted});
+  assert.equal(report.raw.provenance.storage,'postgresql');
+  assert.equal(report.raw.provenance.revision,1);
+  assert.ok(report.operations?.gates?.length);
+  assert.ok(report.operations.gates.every(gate=>gate.status==='passed'));
+  await pool.end();pool=new Pool({connectionString:appUrl.toString()});
+  const restoredScenario=await new ProvenanceStorage(new MemoryStorage(pool)).load(scenarioScope);
+  assert.equal(restoredScenario.revision,report.raw.provenance.revision);
+  assert.equal(restoredScenario.graph.nodeCount,report.raw.provenance.nodes);
+  assert.equal(restoredScenario.graph.edgeCount,report.raw.provenance.edges);
+  assert.deepEqual(restoredScenario.graph.revocationFanout({capsuleId:report.raw.revocation.capsule_id,version:1}),report.raw.revocation.fanout);
+  assert.ok(restoredScenario.graph.toNodeRows().every(row=>row.tenant_id===scenarioScope.tenant));
+  assert.equal((await new ProvenanceStorage(new MemoryStorage(pool)).load({...scenarioScope,collective:'other'})).revision,0);
+  const secondReport=await runScenario({seed:'persisted-scenario-2',access:scenarioScope,provenanceStorage:new ProvenanceStorage(new MemoryStorage(pool))});
+  assert.equal(secondReport.raw.provenance.revision,2);
+  const persisted=await new MemoryStorage(pool).transaction(scenarioScope.tenant,async client=>{
+   await client.query("SELECT set_config('app.collective_id',$1,true)",[scenarioScope.collective]);
+   return client.query('SELECT revision::int,count(*)::int AS nodes FROM provenance_nodes WHERE collective_id=$1 GROUP BY revision ORDER BY revision',[scenarioScope.collective]);
+  });
+  assert.deepEqual(persisted.rows,[{revision:1,nodes:report.raw.provenance.nodes},{revision:2,nodes:secondReport.raw.provenance.nodes}]);
  }finally{if(pool)await pool.end();await admin.end();}
 });

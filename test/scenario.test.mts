@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { generateInventory } from '../src/inventory-api.mts';
 import { GATE_NAMES, runScenario, type ScenarioReport } from '../src/scenario.mts';
+import { ProvenanceGraph } from '../src/provenance.mts';
 
 const SEED = 'scenario-test';
 let cached: Promise<ScenarioReport> | undefined;
@@ -188,6 +189,23 @@ test('purchases pass through verbatim and the clock is validated', async () => {
   await assert.rejects(runScenario({ now: new Date(Number.NaN) }), /Invalid now/);
   await assert.rejects(runScenario({ mode: 'nope' as never }), /Invalid mode/);
   await assert.rejects(runScenario({ purchases: 'x' as never }), /Invalid purchases/);
+});
+
+test('durable provenance uses validated scope and does not return a report when snapshot save fails',async()=>{
+ const trustedAccess={tenant:'durable-tenant',collective:'durable-team'};
+ let loads=0,saves=0;
+ const store={
+  async load(access:{tenant:string;collective:string}){loads++;assert.deepEqual(access,trustedAccess);return {revision:12,graph:new ProvenanceGraph(access.tenant)};},
+  async save(access:{tenant:string;collective:string},graph:ProvenanceGraph,expectedRevision:number){
+   saves++;assert.deepEqual(access,trustedAccess);assert.equal(expectedRevision,12);assert.ok(graph.nodeCount>0);assert.ok(graph.edgeCount>0);throw Error('snapshot CAS failed');
+  },
+ };
+ await assert.rejects(runScenario({seed:'durable-save-failure',access:trustedAccess,provenanceStorage:store}),/snapshot CAS failed/);
+ assert.equal(loads,1);assert.equal(saves,1);
+ for(const access of [null,{}, {tenant:'',collective:'team'}, {tenant:'tenant',collective:'  '},42,{tenant:42,collective:'team'}]){
+  await assert.rejects(runScenario({access:access as never,provenanceStorage:store}),/Invalid scenario access/);
+ }
+ assert.equal(loads,1,'invalid scope is rejected before storage load');assert.equal(saves,1);
 });
 
 // Shape validation. When the console contract file is present next to this repo (web/report.ts)
