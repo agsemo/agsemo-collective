@@ -56,3 +56,24 @@ test('model identity mismatch invalidates the run and preserves its response',as
  try{const report=await runModelPairPilot({output,count:1,model:'fake:1',fetcher:fakeFetch});assert.equal(report.status,'incomplete_model_identity_mismatch');assert.equal((report.pairs as Array<{arms:Record<string,Record<string,unknown>>}>)[0]!.arms.no_capsule!.identity_valid,false);assert.ok(await readFile(join(output,'pair-01-no_capsule','response.txt')));}
  finally{await rm(root,{recursive:true,force:true});}
 });
+
+
+test('uncertain second-arm transport stops later pairs and catalog changes invalidate comparison',async()=>{
+ for(const mode of ['second-arm-transport','changed-catalog'] as const){
+  const root=await mkdtemp(join(tmpdir(),'model-pair-boundary-')),output=join(root,'run');let posts=0,tags=0;
+  const fakeFetch:typeof fetch=async input=>{
+   if(String(input).endsWith('/api/tags')){tags++;return new Response(JSON.stringify({models:[{name:'fake:1',digest:mode==='changed-catalog'&&tags>1?'changed':'original'}]}));}
+   posts++;
+   if(mode==='second-arm-transport'&&posts===2)throw Error('Connection reset after dispatch');
+   return new Response(JSON.stringify({model:'fake:1',done:true,message:{content:example},prompt_eval_count:3,eval_count:4,total_duration:10}));
+  };
+  try{
+   const report=await runModelPairPilot({output,count:mode==='second-arm-transport'?2:1,model:'fake:1',fetcher:fakeFetch});
+   assert.equal(posts,2);assert.equal(report.comparison_valid,false);
+   if(mode==='second-arm-transport'){
+    assert.equal(report.status,'incomplete_uncertain_transport');assert.equal(report.pairs_completed,0);assert.equal((report.summary as Record<string,unknown>).denominator,0);
+    assert.equal(JSON.parse(await readFile(join(output,'pair-01-with_capsule','result.json'),'utf8')).state,'request_failed_unknown');
+   }else{assert.equal(report.status,'invalidated_model_changed_or_unavailable');assert.equal(report.model_digest_unchanged,false);}
+  }finally{await rm(root,{recursive:true,force:true});}
+ }
+});

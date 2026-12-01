@@ -381,7 +381,7 @@ export interface ScenarioOptions {
 
 export const GATE_NAMES = {
   transfer: 'Transfer to changed data',
-  incompatible: 'Incompatible contract refused before execution',
+  incompatible: 'Incompatible contract excluded from reuse',
   malicious: 'Hostile capsule rejected with zero connector calls',
   revoked: 'Revoked capsule not runnable',
   selfAttest: 'Author cannot attest its own capsule',
