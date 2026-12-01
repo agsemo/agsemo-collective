@@ -3,9 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "check": "node --check src/runtime.mjs && node --check src/memory.mjs && node --check src/telegraph.mjs"
+    "check": "node --check src/runtime.mjs && node --check src/memory.mjs && node --check src/telegraph.mjs && node --check src/demo.mjs && node --check src/server.mjs && node --check web/app.js",
+    "start": "node src/server.mjs"
   }
 }

@@ -4,3 +4,9 @@ test('static budget catches impossible cycle before connector runs',async()=>{le
 test('rejects unknown operations, missing pagination cursor and exhausted loop',async()=>{await assert.rejects(executeProcedure({capsule:{steps:[{op:'eval'}]}}));const api={list:async()=>({data:[]})};await assert.rejects(executeInventoryProcedure({api,category:'x',maxPages:1}),/Missing/);});
 test('allowlist and arbitrary code rejection',async()=>{await assert.rejects(executeProcedure({capsule:{steps:[{op:'call',operation_id:'evil',params:{literal:{}},save_as:'x'},{op:'return',value:{literal:1}}]},registry:{}}),/allowlisted/);});
 test('verifier checks entire records',()=>{const source=[{id:'a',category:'fire',value:2}];assert.equal(verifyInventoryResult({result:{category:'fire',records:[{id:'a',category:'fire',value:99}]},sourceItems:source,category:'fire'}).passed,false);});
+test('rejects invalid limits and oversized connector output',async()=>{
+ const capsule={steps:[{op:'call',operation_id:'x',save_as:'p'},{op:'return',value:{ref:['results','p']}}]};
+ await assert.rejects(executeProcedure({capsule,limits:{maxToolCalls:Infinity}}),/finite/);
+ await assert.rejects(executeProcedure({capsule,registry:{x:()=>Array(100).fill('large')},limits:{maxItems:2}}),/item budget/);
+ await assert.rejects(executeProcedure({capsule,registry:{x:()=>({data:'x'.repeat(2000)})},limits:{maxBytes:1000}}),/byte budget/);
+});

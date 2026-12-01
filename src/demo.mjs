@@ -1,0 +1,36 @@
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { CollectiveMemory, signCapsule } from './memory.mjs';
+import { createInventoryFixture, executeProcedure, inventoryProcedure, inventoryRegistry, verifyInventoryResult } from './runtime.mjs';
+
+const context = {domain:'inventory',contract_version:'v1',contract_digest:'inventory-cursor-snapshot-v1',runner_fingerprint:'bounded-dsl-v1',capability_fingerprint:'inventory-read-filter-v1',read_write_class:'read-only'};
+const access = {tenant:'demo',collective:'inventory-team'};
+const dataset = (prefix,count) => Array.from({length:count},(_,i)=>({id:`${prefix}-${i}`,category:i%3===0?'water':'fire',value:(i*17)%43}));
+
+export async function runDemo() {
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+ const memory=new CollectiveMemory({keys:new Map([['demo-author',publicKey]])});
+ const procedure=inventoryProcedure(20);
+ const events=[];
+ async function execute(agent,rows,plan,pageSize) {
+  const started=performance.now();
+  const output=await executeProcedure({capsule:plan,input:{category:'fire'},registry:inventoryRegistry(createInventoryFixture({items:rows,pageSize}))});
+  const verification=verifyInventoryResult({result:{category:'fire',records:output.result},sourceItems:rows,category:'fire'});
+  return {agent,task:'Export every fire record without losses or duplicates',dataset_size:rows.length,page_size:pageSize,records:output.result,trace:output.trace,verification,duration_ms:Math.round((performance.now()-started)*100)/100};
+ }
+ const a=await execute('A',dataset('source',11),procedure,3);
+ if(!a.verification.passed)throw Error('Author procedure failed verification');
+ events.push({type:'verified',agent:'A',passed:true});
+ const capsule=signCapsule({capsule_id:randomUUID(),version:1,kind:'procedure',environment:context,applicability:{domain:'inventory',read_write_class:'read-only'},scope:access,validity:{expires_at:new Date(Date.now()+3600000).toISOString()},provenance_roots:['demo-team'],procedure},privateKey,'demo-author');
+ memory.publish(capsule);
+ memory.recordOutcome(capsule.capsule_id,{agent:'A',...a.verification,evidence_mode:'synthetic'});
+ events.push({type:'published',capsule_id:capsule.capsule_id});
+ const selected=memory.search(context,access)[0];
+ const b=await execute('B',dataset('transfer',23),selected.procedure,4);
+ memory.recordOutcome(capsule.capsule_id,{agent:'B',...b.verification,evidence_mode:'synthetic'});
+ const incompatible=memory.search({...context,contract_version:'v2'},access);
+ let maliciousRejected=false;
+ try {await executeProcedure({capsule:{steps:[{op:'call',operation_id:'shell.exec',params:{literal:{command:'echo unsafe'}},save_as:'x'}]},registry:{}});}catch {maliciousRejected=true;}
+ memory.revoke(capsule.capsule_id,'Contract changed, revalidation required');
+ const revokedRejected=memory.search(context,access).length===0;
+ return {run_id:randomUUID(),created_at:new Date().toISOString(),mode:'synthetic',origin:'Curated procedure executed on synthetic inventory data',affiliation:'A and B are software roles operated by the same team',limitations:['Procedure is authored in code, not discovered by a model','No model baseline or measured learning benefit','No live Telegraph purchase in this run'],agents:[a,b],capsule,checks:{transfer:b.verification.passed,incompatible:incompatible.length===0,malicious:maliciousRejected,revoked:revokedRejected},outcomes:memory.outcomes(capsule.capsule_id),events,cost:{unit:'connector calls',total:a.trace.calls+b.trace.calls,payment_state:'not_attempted'}};
+}
