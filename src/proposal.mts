@@ -1,3 +1,4 @@
+import { assertProcedure, type Procedure } from './runtime.mts';
 const MAX_BYTES = 1_048_576;
 
 /** Prompt for a proposed procedure; all connector access remains mediated by the runner. */
@@ -6,7 +7,7 @@ export function publicProcedurePrompt() {
 }
 
 /** Parse raw JSON or a single fenced JSON value into the bounded runner capsule. */
-export function parseProposal(answer) {
+export function parseProposal(answer: unknown): Procedure {
   if (typeof answer !== 'string') throw new TypeError('Proposal must be text');
   if (Buffer.byteLength(answer, 'utf8') > MAX_BYTES) throw new RangeError('Proposal too large');
   let source = answer.trim();
@@ -15,9 +16,10 @@ export function parseProposal(answer) {
     if (!match) throw new SyntaxError('Expected one fenced JSON block');
     source = match[1];
   } else if (source.includes('```')) throw new SyntaxError('Unexpected markdown fence');
-  const parsed = JSON.parse(source);
-  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object' || Object.keys(parsed).length !== 1 || !Array.isArray(parsed.steps)) {
+  const parsed: unknown = JSON.parse(source);
+  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object' || Object.keys(parsed).length !== 1 || !('steps' in parsed) || !Array.isArray(parsed.steps)) {
     throw new TypeError('Proposal must contain only a steps array');
   }
+  assertProcedure(parsed);
   return parsed;
 }

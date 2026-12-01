@@ -1,6 +1,6 @@
 import {generateKeyPairSync} from 'node:crypto';
-import {verifyInventoryResult} from './runtime.mjs';
-import {signAttestation} from './memory.mjs';
+import {verifyInventoryResult} from './runtime.mts';
+import {signAttestation} from './memory.mts';
 process.once('message',({capsule,result,sourceItems,category})=>{
  try {
   const verification=verifyInventoryResult({result,sourceItems,category});

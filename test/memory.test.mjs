@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import {signCapsule,verifyCapsule,CollectiveMemory,isApplicable,signAttestation} from '../src/memory.mjs';
+import {signCapsule,verifyCapsule,CollectiveMemory,isApplicable,signAttestation} from '../src/memory.mts';
 const checker=generateKeyPairSync('ed25519');
 const checkerKeys=new Map([['checker',checker.publicKey]]);
 const attest=c=>signAttestation(c,{casesPassed:1,casesTotal:1,mode:'synthetic',checkerId:'checker'},checker.privateKey);

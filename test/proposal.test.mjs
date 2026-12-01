@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publicProcedurePrompt, parseProposal } from '../src/proposal.mjs';
+import { publicProcedurePrompt, parseProposal } from '../src/proposal.mts';
 
 test('prompt documents bounded DSL and allowlisted inventory contracts', () => {
   const prompt = publicProcedurePrompt();

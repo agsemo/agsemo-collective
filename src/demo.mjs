@@ -1,7 +1,7 @@
 import { checkInSeparateProcess } from './checker.mjs';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { CollectiveMemory, signCapsule } from './memory.mjs';
-import { createInventoryFixture, executeProcedure, inventoryProcedure, inventoryRegistry, verifyInventoryResult } from './runtime.mjs';
+import { CollectiveMemory, signCapsule } from './memory.mts';
+import { createInventoryFixture, executeProcedure, inventoryProcedure, inventoryRegistry, verifyInventoryResult } from './runtime.mts';
 
 const context = {domain:'inventory',contract_version:'v1',contract_digest:'inventory-cursor-snapshot-v1',runner_fingerprint:'bounded-dsl-v1',capability_fingerprint:'inventory-read-filter-v1',read_write_class:'read-only'};
 const access = {tenant:'demo',collective:'inventory-team'};

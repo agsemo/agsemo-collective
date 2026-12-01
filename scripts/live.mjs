@@ -1,7 +1,7 @@
 import {resolve,join} from 'node:path';
 import {writeFile} from 'node:fs/promises';
 import {PurchaseJournal} from '../src/purchase.mjs';
-import {publicProcedurePrompt,parseProposal} from '../src/proposal.mjs';
+import {publicProcedurePrompt,parseProposal} from '../src/proposal.mts';
 import {runDemo} from '../src/demo.mjs';
 
 const [action,id,directoryArg,totalArg,requestArg]=process.argv.slice(2);

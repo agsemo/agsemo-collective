@@ -6,9 +6,11 @@ The demo verifies an inventory procedure on one dataset, publishes a signed caps
 
 ## Run
 
-Requires Node.js 24 or later, no external packages are needed
+Requires Node.js 24 or later, TypeScript and Node types are installed as development dependencies
 
 ```sh
+npm ci
+npm run typecheck
 npm test
 npm start
 ```

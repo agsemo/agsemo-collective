@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {createInventoryFixture,inventoryRegistry,verifyInventoryResult} from './runtime.mjs';
+import {createInventoryFixture,inventoryRegistry,verifyInventoryResult} from './runtime.mts';
 
 // Fixture suite covers cursor pagination variants, not independent task families
 export function generateHeldOutTasks(count=30) {
