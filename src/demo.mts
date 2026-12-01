@@ -6,10 +6,10 @@ import { CollectiveMemory, signCapsule } from './memory.mts';
 import { assertProcedure, createInventoryFixture, executeProcedure, inventoryProcedure, inventoryRegistry, verifyInventoryResult } from './runtime.mts';
 
 const context = {domain:'inventory',contract_version:'v1',contract_digest:'inventory-cursor-snapshot-v1',runner_fingerprint:'bounded-dsl-v1',capability_fingerprint:'inventory-read-filter-v1',read_write_class:'read-only'};
-const access = {tenant:'demo',collective:'inventory-team'};
+
 const dataset = (prefix:string,count:number) => Array.from({length:count},(_,i)=>({id:`${prefix}-${i}`,category:i%3===0?'water':'fire',value:(i*17)%43}));
 
-export async function runDemo({proposal,providerEvidence,storage}:{proposal?:unknown;providerEvidence?:Record<string,unknown>;storage?:MemoryStorage}={}) {
+export async function runDemo({proposal,providerEvidence,storage,access={tenant:'demo',collective:'inventory-team'}}:{proposal?:unknown;providerEvidence?:Record<string,unknown>;storage?:MemoryStorage;access?:{tenant:string;collective:string}}={}) {
  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
  const procedure=proposal??inventoryProcedure(20);
  assertProcedure(procedure);

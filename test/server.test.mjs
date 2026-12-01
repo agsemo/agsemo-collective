@@ -12,3 +12,18 @@ test('HTTP demo serves evidence and rejects cross-origin writes',async()=>{
   assert.equal((await fetch(base+'/api/demo',{method:'POST',headers:{origin:'https://example.com','content-type':'application/json'},body:'{}'})).status,403);
  }finally{await new Promise(resolve=>server.close(resolve));}
 });
+test('scoped HTTP task API accepts once and hides operations from other tenants',async()=>{
+ const credentials=['a','b'].map(tenant=>({token:tenant.repeat(32),expiresAt:'2999-01-01',principal:{tenant,collective:'team',agent:'worker',scopes:['tasks:read','tasks:write']}}));
+ const server=createApp({credentials});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const base=`http://127.0.0.1:${server.address().port}`;
+ try {
+  const request={method:'POST',headers:{authorization:'Bearer '+credentials[0].token,'content-type':'application/json','idempotency-key':'task-1'},body:JSON.stringify({kind:'inventory-transfer'})};
+  const response=await fetch(base+'/v1/tasks',request);assert.equal(response.status,202);const op=await response.json();
+  assert.equal((await (await fetch(base+'/v1/tasks',request)).json()).operation_id,op.operation_id);
+  assert.equal((await fetch(base+'/v1/operations/'+op.operation_id,{headers:{authorization:'Bearer '+credentials[1].token}})).status,404);
+  assert.equal((await fetch(base+'/v1/tasks',{...request,headers:{'content-type':'application/json'}})).status,401);
+  let result;
+  for(let i=0;i<100;i++){result=await (await fetch(base+'/v1/operations/'+op.operation_id,{headers:{authorization:request.headers.authorization}})).json();if(result.state==='succeeded'||result.state==='failed')break;await new Promise(resolve=>setTimeout(resolve,10));}
+  assert.equal(result.state,'succeeded');assert.equal(result.result.capsule.scope.tenant,'a');
+ }finally{await new Promise(resolve=>server.close(resolve));}
+});

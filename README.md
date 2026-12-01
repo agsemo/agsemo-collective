@@ -89,3 +89,15 @@ The offline check verifies the capsule and checker signatures and compares A/B o
 Embedded keys prove internal consistency only, an external verifier still needs a trusted key registry to establish identity
 
 This command does not prove a live purchase, settlement, benchmark benefit or the runtime rejection gates
+
+## Scoped task API
+
+Set `AUTH_CONFIG_PATH` to a private JSON file outside the repository containing an array of credentials with `token`, `expiresAt` and `principal` fields
+
+Each principal has `tenant`, `collective`, `agent` and a `scopes` array containing `tasks:read` or `tasks:write`, tokens must contain at least 24 characters
+
+`POST /v1/tasks` accepts `{"kind":"inventory-transfer"}` with a bearer credential and `Idempotency-Key`, it returns `202` with operation and task IDs
+
+Read progress through `GET /v1/operations/{id}` or `GET /v1/tasks/{id}`, another tenant or collective receives `404`
+
+Task operation records and their idempotency keys currently live in process memory, restart recovery for this API remains unfinished, paid acquisition continues to use its separate durable journal
