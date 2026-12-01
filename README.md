@@ -101,6 +101,16 @@ node scripts/live.mts reconcile trial-1 /tmp/collective-journal TOTAL_MICRO_USDC
 
 A completed answer must parse as a bounded procedure and pass local transfer verification before a verified report is written
 
+Evaluate an already delivered complete answer from its existing journal without an API key or any network request
+
+```sh
+node scripts/live.mts evaluate trial-1 /tmp/collective-journal TOTAL_MICRO_USDC
+```
+
+A rejected answer produces `ID-rejected.json` and exit code 1, the record includes the failure phase, operation/job binding and answer digest, parsing or DSL rejection records zero connector calls, later execution failures leave the call count unknown
+
+Delivery and financial state remain unchanged, evidence files are created without overwriting existing files, retain a rejected result and do not repeat a purchase to replace it
+
 Unknown outcomes keep their full reservation, rerunning the same operation returns its stored state without another purchase
 
 A stale journal lock requires manual inspection of the original process before removal, API delivery and reported cost do not prove settlement finality

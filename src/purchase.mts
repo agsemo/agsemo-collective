@@ -77,4 +77,10 @@ export class PurchaseJournal {
    await this.save(state);return structuredClone(op);
   });
  }
+ async inspect(id:string):Promise<PurchaseOperation>{
+  if(['__proto__','constructor','prototype'].includes(id)||!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw Error('Invalid operation id');
+  const state=await this.read();
+  if(!Object.hasOwn(state,id))throw Error('Unknown operation');
+  return structuredClone(state[id]);
+ }
 }
