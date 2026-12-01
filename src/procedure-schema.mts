@@ -4,7 +4,8 @@ const object=(properties:Record<string,unknown>,required=Object.keys(properties)
 export const procedureSchema={
  ...object({steps:{type:'array',minItems:1,maxItems:100,items:step}}),
  $defs:{
-  expression:{anyOf:[object({literal:{}}),object({ref:{type:'array',minItems:1,items:{type:'string'}}}),object({object:{type:'object',additionalProperties:expr}})]},
+  json:{anyOf:[{type:'null'},{type:'boolean'},{type:'number'},{type:'string'},{type:'array',items:{$ref:'#/$defs/json'}},{type:'object',additionalProperties:{$ref:'#/$defs/json'}}]},
+  expression:{anyOf:[object({literal:{$ref:'#/$defs/json'}}),object({ref:{type:'array',minItems:1,items:{type:'string'}}}),object({object:{type:'object',additionalProperties:expr}})]},
   predicate:{anyOf:[object({eq:{type:'array',minItems:2,maxItems:2,items:expr}}),object({neq:{type:'array',minItems:2,maxItems:2,items:expr}}),object({exists:expr}),object({all:{type:'array',items:predicate}}),object({any:{type:'array',items:predicate}})]},
   step:{anyOf:[
    object({op:{const:'set'},name:{type:'string'},value:expr}),
