@@ -1,0 +1,128 @@
+# Example Telegraph miner YAML for the CollectiveProvider handler (src/provider.mts).
+#
+# Format source: https://anjoman.ai/docs/miners/yaml-config
+# Registration steps: https://anjoman.ai/docs/miners/miner-registration
+#
+# This file is a TEMPLATE. It has not been validated by a Telegraph node and
+# nothing has been registered. Values marked REPLACE are placeholders:
+#   - id           must be a numeric id that is unused on the network.
+#   - slug         is held by the registering wallet only.
+#   - base_url     must be the public HTTPS address of a deployed provider.
+#   - intents      must be intents that exist in the on-chain catalog
+#                  (isCanonicalIntent). The documentation names no intent for
+#                  "procedure verification", so none is chosen here.
+# The YAML is public and hashed on-chain. It contains no API key, no wallet
+# address and no secret. Keys are installed separately against the slug.
+
+version: "1"
+kind: miner
+id: 0 # REPLACE with an unused numeric id
+slug: example-collective-provider # REPLACE
+name: Collective procedure verification (example)
+base_url: https://provider.example.invalid # REPLACE with the deployed HTTPS origin
+protocol: generic
+description: >-
+  Looks up a released public procedure capsule for an exact API contract,
+  verifies it with the provider checker and returns it as structured data.
+  Served data is synthetic. The operator is the same team that operates the
+  buying agents unless the deployment states otherwise.
+
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [request_id, contract_version, contract_digest, task]
+  properties:
+    request_id:
+      type: string
+    contract_version:
+      type: string
+    contract_digest:
+      type: string
+    task:
+      type: object
+      required: [domain, goal]
+      properties:
+        domain:
+          type: string
+        goal:
+          type: string
+
+output_schema:
+  type: object
+  required: [request_id, status, provider, served_at, response_digest]
+  properties:
+    request_id:
+      type: string
+    status:
+      type: string
+      enum: [matched, no_match, incompatible]
+    capsule:
+      type: object
+    attestation_summary:
+      type: object
+    provider:
+      type: object
+    served_at:
+      type: string
+    response_digest:
+      type: string
+
+endpoints:
+  - path: /provider/query
+    external_path: /provider/query
+    method: POST
+    content_type: application/json
+    description: >-
+      Returns the released public procedure capsule that matches the exact
+      contract_version and contract_digest in the given task domain, or
+      status no_match or incompatible. All four body fields are required and
+      no other field is accepted. The response is structured JSON whose
+      capsule must be verified by the caller before use.
+    intents: [REPLACE_WITH_CANONICAL_INTENT]
+    params:
+      body:
+        required:
+          - name: request_id
+            type: string
+            intents: ["*"]
+            description: "Caller-chosen idempotency key, 8 to 128 characters from A-Z a-z 0-9 . _ : - . Reusing it with a different body is refused with 409."
+          - name: contract_version
+            type: string
+            intents: ["*"]
+            description: "Version label of the API contract the procedure must match, for example v1. Compared exactly."
+          - name: contract_digest
+            type: string
+            intents: ["*"]
+            description: "Digest of the API contract the procedure must match. Compared exactly."
+          - name: task
+            type: object
+            intents: ["*"]
+            description: "Object with exactly two string fields. domain is a lowercase identifier such as inventory. goal is a plain-text description up to 500 characters that is informational only and never executed. No other field is accepted."
+
+  # Utility endpoint without intents. The documentation says this is accepted
+  # with a warning rather than a rejection.
+  - path: /provider/health
+    external_path: /provider/health
+    method: GET
+    description: Liveness check. Returns status ok and the provider identity.
+
+errors:
+  message_path: message
+  code_path: error
+
+limitations:
+  - code: MAX_BODY_SIZE
+    message: Request body must not exceed 8192 bytes.
+    property: size_bytes
+    value_bytes: 8192
+    operator: lte
+  - code: PROVIDER_RATE_LIMIT
+    message: The in-memory limiter allows 30 queries per 60 seconds per client address.
+    property: rate
+    value_num: 30
+    window_seconds: 60
+
+semantics:
+  signal_mapping:
+    label_field: status
+  supported_intents: [REPLACE_WITH_CANONICAL_INTENT]
