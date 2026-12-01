@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publicProcedurePrompt, parseProposal } from '../src/proposal.mts';
+import { publicProcedurePrompt, publicAcquisitionMessage, parseProposal } from '../src/proposal.mts';
 
 test('prompt documents bounded DSL and allowlisted inventory contracts', () => {
   const prompt = publicProcedurePrompt();
@@ -19,4 +19,11 @@ test('rejects injection prose, malformed fences, extra keys and oversized payloa
   assert.throws(() => parseProposal('```json\n{"steps":[]}\n``` trailing'));
   assert.throws(() => parseProposal('{"steps":[],"comment":"x"}'));
   assert.throws(() => parseProposal(JSON.stringify({ steps: [], padding: 'x'.repeat(1_048_576) })), /too large/);
+});
+
+test('the complete paid acquisition message fits the API limit with its task', () => {
+  const message = publicAcquisitionMessage();
+  assert.ok(message.length <= 2000, `Full request exceeds account API limit: ${message.length}`);
+  assert.match(message, /Task:.*input\.category/);
+  assert.match(message, /inventory\.filter/);
 });
