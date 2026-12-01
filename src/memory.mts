@@ -1,3 +1,4 @@
+import { assertProcedure } from './runtime.mts';
 import type { Procedure } from './runtime.mts';
 import { createHash, sign, verify, type KeyObject } from 'node:crypto';
 
@@ -60,6 +61,7 @@ function validatePublication(capsule: Capsule): void {
   for (const field of ['domain', 'contract_digest', 'contract_version', 'runner_fingerprint', 'capability_fingerprint'] as const) if (typeof capsule.environment?.[field] !== 'string' || !capsule.environment[field]) throw Error('Complete environment required');
   if (capsule.applicability?.domain !== capsule.environment.domain) throw Error('Applicability domain mismatch');
   if (!Array.isArray(capsule.procedure?.steps) || !capsule.procedure.steps.length) throw Error('Procedure steps required');
+  assertProcedure(capsule.procedure);
   const expiry = Date.parse(capsule.validity?.expires_at); if (!Number.isFinite(expiry) || expiry <= Date.now()) throw Error('Unexpired validity required');
 }
 export function signAttestation(capsule: Capsule, fields: { casesPassed: number; casesTotal: number; mode: EvidenceMode; checkerId: string }, privateKey: KeyObject): Attestation {

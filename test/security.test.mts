@@ -89,15 +89,17 @@ test('prototype-chain and computed operation names never resolve', async () => {
   assert.deepEqual(called, []);
 });
 
-test('an array coerced to an allowlisted name is not an operation id', { todo: 'inspect() uses Object.hasOwn(registry, operation_id) without a typeof check, so ["inventory.list"] coerces to the allowlisted name' }, async () => {
+test('an array coerced to an allowlisted name is not an operation id', async () => {
   const plain: Registry = { 'inventory.list': () => 1 };
   await assert.rejects(executeProcedure({ capsule: { steps: [call(['inventory.list']), ret] }, registry: plain }), /allowlisted|Invalid/);
 });
 
-test('a step whose op is not a string is rejected instead of being silently skipped', { todo: 'assertProcedure compares String(op), so {op:["call"]} passes validation, is never inspected and is skipped at run time' }, async () => {
+test('a step whose op is not a string is rejected instead of being silently skipped', async () => {
   const { registry, called } = spyRegistry(['inventory.list']);
   const capsule = { steps: [{ op: ['call'], operation_id: 'shell.exec', save_as: 'x' }, ret] };
   await assert.rejects(executeProcedure({ capsule, registry }), /Unknown DSL operation/);
+  const nested = { steps: [{ op: 'repeat_until', max_iterations: 2, until: true, steps: [{ op: ['call'], operation_id: 'shell.exec', save_as: 'x' }] }, ret] };
+  await assert.rejects(executeProcedure({ capsule: nested, registry }), /Unknown DSL operation/);
   assert.deepEqual(called, []);
 });
 
@@ -191,7 +193,7 @@ test('oversized and non-JSON connector output is rejected', async () => {
   await assert.rejects(run(deep), /nesting/);
 });
 
-test('connector output that is JSON-like but not plain JSON is rejected', { todo: 'assertJson only inspects Object.values, so Map, Set, Date, typed arrays and class instances pass as JSON and are returned as-is' }, async () => {
+test('connector output that is JSON-like but not plain JSON is rejected', async () => {
   class Row { id = 'a'; }
   const capsule = { steps: [call('x'), { op: 'return', value: { ref: ['results', 'out'] } } as Step] };
   for (const odd of [new Map([['a', 1]]), new Set([1]), new Date(0), new Uint8Array([1, 2]), new Row(), Object.create({ inherited: true })]) {
@@ -434,22 +436,24 @@ test('prototype pollution through set, call.save_as, append and ref names has no
 test('object expression keys such as __proto__ do not touch Object.prototype', async () => {
   const before = Object.getOwnPropertyNames(Object.prototype).sort();
   const capsule = JSON.parse('{"steps":[{"op":"return","value":{"object":{"__proto__":{"literal":{"polluted":"yes"}},"constructor":{"literal":{"prototype":{"polluted":"yes"}}},"ok":{"literal":1}}}}]}');
-  const out = await executeProcedure({ capsule });
+  await assert.rejects(executeProcedure({ capsule }), /Reserved object key/);
   assert.equal(({} as Record<string, unknown>).polluted, undefined);
   assert.equal((Object.prototype as Record<string, unknown>).polluted, undefined);
   assert.deepEqual(Object.getOwnPropertyNames(Object.prototype).sort(), before);
-  assert.equal((out.result as Record<string, unknown>).ok, 1);
 });
 
-test('an object expression with a __proto__ key does not change the prototype of the returned value', { todo: 'value() builds the object with result[k]=v, so a __proto__ key sets the prototype of the returned object (and drops the key); the returned value is not copied before it reaches the caller' }, async () => {
+test('an object expression with a __proto__ key does not change the prototype of the returned value', async () => {
   const capsule = JSON.parse('{"steps":[{"op":"return","value":{"object":{"__proto__":{"literal":{"polluted":"yes"}},"ok":{"literal":1}}}}]}');
-  const out = await executeProcedure({ capsule });
-  const result = out.result as Record<string, unknown>;
-  assert.equal(result.polluted, undefined, 'no inherited attacker-controlled property');
-  assert.equal(Object.getPrototypeOf(result), Object.prototype);
+  await assert.rejects(executeProcedure({ capsule }), /Reserved object key/);
+  for (const key of ['constructor', 'prototype']) {
+    await assert.rejects(executeProcedure({ capsule: { steps: [{ op: 'return', value: { object: { [key]: { literal: 1 } } } }] } }), /Reserved object key/);
+  }
+  // Expressions that reach evaluate() without procedure validation still build the object without touching its prototype.
+  const expr = JSON.parse('{"eq":[{"object":{"__proto__":{"literal":{"polluted":"yes"}}}},{"literal":{}}]}');
+  assert.equal(evaluate(expr), false);
 });
 
-test('publishing a capsule whose procedure fails DSL validation is refused', { todo: 'CollectiveMemory.publish() validates identity, scope, environment and expiry but not the procedure; assertProcedure() only runs when a consumer executes it' }, () => {
+test('publishing a capsule whose procedure fails DSL validation is refused', () => {
   const bad = sign({ steps: [{ op: 'eval' } as unknown as Step] });
   assert.throws(() => assertProcedure(bad.procedure));
   assert.throws(() => memoryWith(bad));
