@@ -16,6 +16,8 @@ test('POST /api/scenario returns a console report and rejects cross-origin write
     assert.equal(report.labels.data, 'synthetic');
     assert.ok(report.operations?.gates?.length);
     assert.ok(report.operations.gates.every(gate => gate.status === 'passed'));
+    assert.equal(report.operations.benchmark?.metrics.length, 5);
+    assert.ok(report.operations.benchmark.sample_size > 0);
     const foreign = await fetch(url, {method: 'POST', headers: {origin: 'https://example.com', 'content-type': 'application/json'}, body: '{}'});
     assert.equal(foreign.status, 403);
     assert.equal((await fetch(url, {method: 'POST', body: '{}'})).status, 415);

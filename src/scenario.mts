@@ -11,6 +11,7 @@
 // follows the console contract (snake_case fields); the contract itself lives with
 // the console code and is mirrored here as plain types.
 import { createHash, generateKeyPairSync, randomUUID, type KeyObject } from 'node:crypto';
+import { runBenchmark } from './benchmark.mts';
 import { checkInSeparateProcess, type CheckerEvidence } from './checker.mts';
 import {
   createInventoryService,
@@ -214,9 +215,70 @@ export interface KillSwitch {
   effect: string;
 }
 
+export interface BenchmarkMetric {
+  name: string;
+  value: number | null;
+  sample_size: number;
+  status: 'measured' | 'insufficient_evidence';
+  label?: string;
+  unit?: string;
+  baseline_value?: number | null;
+  note?: string;
+}
+
+export interface Benchmark {
+  comparison: string;
+  sample_size: number;
+  metrics: BenchmarkMetric[];
+}
+
 export interface OperationsSection {
   gates?: GateCheck[];
   kill_switches?: KillSwitch[];
+  benchmark?: Benchmark;
+}
+
+// Summarises the held-out benchmark for the console. Solvers are scripted and
+// the data is synthetic, so the comparison text says so next to every number.
+export async function benchmarkSummary(seed = 1): Promise<Benchmark> {
+  const report = await runBenchmark({ seed });
+  const capsule = report.arms['verified-capsule'];
+  const none = report.arms['no-memory'];
+  const text = report.arms['text-memory'];
+  const n = report.sample.paired_tasks;
+  const measured = (
+    name: string,
+    label: string,
+    value: number,
+    baseline: number | null,
+    unit: string,
+    note?: string,
+  ): BenchmarkMetric => ({
+    name,
+    label,
+    value,
+    sample_size: n,
+    status: 'measured',
+    unit,
+    ...(baseline === null ? {} : { baseline_value: baseline }),
+    ...(note ? { note } : {}),
+  });
+  const metrics: BenchmarkMetric[] = [
+    measured('task_success_rate', 'Task success rate', capsule.task_success_rate, none.task_success_rate, 'share', 'Baseline is the no-memory arm'),
+    measured('mean_calls_per_task', 'Connector calls per task', capsule.mean_calls_per_task, none.mean_calls_per_task, 'calls', 'Baseline is the no-memory arm'),
+    measured('stale_execution_rate', 'Stale executions', capsule.stale_execution_rate, text.stale_execution_rate, 'share', 'Baseline is the unverified text-memory arm'),
+    measured('negative_transfer_rate', 'Negative transfer', capsule.negative_transfer_rate, text.negative_transfer_rate, 'share', 'Baseline is the unverified text-memory arm'),
+  ];
+  metrics.push(
+    capsule.break_even_reuse_count === null
+      ? { name: 'break_even_reuse_count', label: 'Reuses to break even', value: null, sample_size: n, status: 'insufficient_evidence', note: 'No break-even point in this run' }
+      : measured('break_even_reuse_count', 'Reuses to break even', capsule.break_even_reuse_count, null, 'reuses', 'Counts authoring and verification calls as one-time cost'),
+  );
+  return {
+    comparison: `Verified capsules against no memory and unverified text memory, scripted solvers on synthetic held-out tasks, same operator, seed ${seed}`,
+    sample_size: n,
+    metrics,
+  };
 }
 
 export interface ConsoleReport {
@@ -1441,7 +1503,7 @@ export async function runScenario(options: ScenarioOptions = {}): Promise<Scenar
     transfer,
     purchases,
     queue,
-    operations: { gates, kill_switches: [] },
+    operations: { gates, kill_switches: [], benchmark: await benchmarkSummary() },
     limitations,
     raw,
   };
