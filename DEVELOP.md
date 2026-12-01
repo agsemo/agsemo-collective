@@ -275,7 +275,42 @@ Live proposal and autonomous acquisition commands can make paid requests
 Read the script usage and review all budgets before using them
 They require operator-provided `TELEGRAPH_API_KEY`, an explicit spend confirmation for autonomous acquisition, and a durable journal outside the repository
 No paid API keys are needed for checks, scenario exports, or offline verification
-Live purchase contribution to task completion has not been verified
+The recorded purchase in `examples/telegraph-purchased-run.json` was checked against its original answer and executed on synthetic inventory tasks
+This does not establish model novelty, economic benefit or payment settlement
+
+## Separate tasks with durable local reuse
+
+The coordinator runs bounded synthetic inventory tasks and keeps verified procedures in one local state file
+It uses a reference template by default, or accepts an explicit JSON DSL procedure as operator-supplied input, it does not make Telegraph purchases
+
+```sh
+TASK_DIR="$(mktemp -d)"
+cat > "$TASK_DIR/first.json" <<'JSON'
+{"seed":"reviewer-first","records":31,"pageSize":4,"category":"fire","version":"v1"}
+JSON
+cat > "$TASK_DIR/second.json" <<'JSON'
+{"seed":"reviewer-second","records":53,"pageSize":7,"category":"water","version":"v1"}
+JSON
+node scripts/coordinator.mts "$TASK_DIR/state.json" "$TASK_DIR/first.json" examples/model-procedure.json > "$TASK_DIR/first-result.json"
+node scripts/coordinator.mts "$TASK_DIR/state.json" "$TASK_DIR/second.json" > "$TASK_DIR/second-result.json"
+```
+
+The first result should be `verified`, the second `reused`, with the same `procedureDigest` and `capsuleDigest` despite different task IDs and input digests
+The second process must report zero `acquisitionCalls`, both CLI runs make no purchase
+Inspect the returned records and status, a refused or failed task is not a successful result
+
+To check incompatibility, copy the first result's `capsuleDigest` into `reuseCapsuleDigest` in a new task using `version: "v2"`
+The result should be `refused` with `reason: "incompatible-contract"` and zero connector calls
+Without a pinned digest, v2 is a separate supported contract and may acquire its own reference procedure
+
+Task bounds are 1–1000 generated records, page sizes 1–100, a bounded seed, an inventory category and contract v1 or v2
+No arbitrary URLs, JavaScript or shell commands are accepted
+The original purchased flat answer can be parsed with `parseFlatProcedure` and supplied as JSON without editing the procedure, keep its purchase export and answer hash separately
+
+Use one active operator and a durable path outside the repository when retaining state
+The file contains local public verification keys and is not an independent identity registry
+Atomic replacement and a revision check prevent lost updates, a lock left by a crashed process fails closed and must only be removed after confirming that the writer is no longer running
+This local coordinator does not provide production payment ownership, multi-instance acquisition or exactly-once external side effects
 
 ## Optional GitHub Pages viewer
 
