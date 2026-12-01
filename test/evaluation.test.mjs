@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generateHeldOutTasks,evaluatePaired} from '../src/evaluation.mjs';
+import {generateHeldOutTasks,evaluatePaired} from '../src/evaluation.mts';
 import {executeProcedure,inventoryProcedure} from '../src/runtime.mts';
 test('30 paired cases keep source and oracle outside solver inputs',async()=>{
  const solve=async(task,{registry,limits})=>{

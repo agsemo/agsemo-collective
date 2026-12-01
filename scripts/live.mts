@@ -1,8 +1,8 @@
 import {resolve,join} from 'node:path';
 import {writeFile} from 'node:fs/promises';
-import {PurchaseJournal} from '../src/purchase.mjs';
+import {PurchaseJournal} from '../src/purchase.mts';
 import {publicProcedurePrompt,parseProposal} from '../src/proposal.mts';
-import {runDemo} from '../src/demo.mjs';
+import {runDemo} from '../src/demo.mts';
 
 const [action,id,directoryArg,totalArg,requestArg]=process.argv.slice(2);
 if(!['request','reconcile'].includes(action)||!id||!directoryArg||!totalArg)throw Error('Usage: node scripts/live.mjs request|reconcile ID JOURNAL_DIR TOTAL_MICRO_USDC [REQUEST_MICRO_USDC]');

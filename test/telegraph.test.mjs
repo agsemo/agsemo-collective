@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publicRequest, discover, prepare, BudgetLedger } from '../src/telegraph.mjs';
+import { publicRequest, discover, prepare, BudgetLedger } from '../src/telegraph.mts';
 
 test('public release rejects private/unapproved fields', () => {
   assert.throws(() => publicRequest({ intent: 'X', question: 'q', contract_version: '1', trace: 'secret' }), /not approved/);

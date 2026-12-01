@@ -1,17 +1,19 @@
-import { checkInSeparateProcess } from './checker.mjs';
+import type {InventoryRow} from './runtime.mts';
+import { checkInSeparateProcess } from './checker.mts';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { CollectiveMemory, signCapsule } from './memory.mts';
-import { createInventoryFixture, executeProcedure, inventoryProcedure, inventoryRegistry, verifyInventoryResult } from './runtime.mts';
+import { assertProcedure, createInventoryFixture, executeProcedure, inventoryProcedure, inventoryRegistry, verifyInventoryResult } from './runtime.mts';
 
 const context = {domain:'inventory',contract_version:'v1',contract_digest:'inventory-cursor-snapshot-v1',runner_fingerprint:'bounded-dsl-v1',capability_fingerprint:'inventory-read-filter-v1',read_write_class:'read-only'};
 const access = {tenant:'demo',collective:'inventory-team'};
-const dataset = (prefix,count) => Array.from({length:count},(_,i)=>({id:`${prefix}-${i}`,category:i%3===0?'water':'fire',value:(i*17)%43}));
+const dataset = (prefix:string,count:number) => Array.from({length:count},(_,i)=>({id:`${prefix}-${i}`,category:i%3===0?'water':'fire',value:(i*17)%43}));
 
-export async function runDemo({proposal,providerEvidence}={}) {
+export async function runDemo({proposal,providerEvidence}:{proposal?:unknown;providerEvidence?:Record<string,unknown>}={}) {
  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
  const procedure=proposal??inventoryProcedure(20);
+ assertProcedure(procedure);
  const events=[];
- async function execute(agent,rows,plan,pageSize) {
+ async function execute(agent:string,rows:InventoryRow[],plan:unknown,pageSize:number) {
   const started=performance.now();
   const output=await executeProcedure({capsule:plan,input:{category:'fire'},registry:inventoryRegistry(createInventoryFixture({items:rows,pageSize}))});
   const verification=verifyInventoryResult({result:{category:'fire',records:output.result},sourceItems:rows,category:'fire'});
@@ -22,7 +24,7 @@ export async function runDemo({proposal,providerEvidence}={}) {
  events.push({type:'verified',agent:'A',passed:true});
  const capsule=signCapsule({capsule_id:randomUUID(),version:1,kind:'procedure',environment:context,applicability:{domain:'inventory',read_write_class:'read-only'},scope:access,validity:{expires_at:new Date(Date.now()+3600000).toISOString()},provenance_roots:['demo-team'],procedure},privateKey,'demo-author');
  const checked=await checkInSeparateProcess({capsule,result:{category:'fire',records:a.records},sourceItems:dataset('source',11),category:'fire'});
- if(!checked.verification.passed)throw Error('Independent checker rejected author result');
+ if(!checked.verification.passed||!checked.attestation||!checked.publicKey)throw Error('Independent checker rejected author result');
  const attestation=checked.attestation;
  const memory=new CollectiveMemory({keys:new Map([['demo-author',publicKey]]),checkerKeys:new Map([['isolated-checker',checked.publicKey]])});
  memory.publish(capsule,attestation);

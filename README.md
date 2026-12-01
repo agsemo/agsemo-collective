@@ -44,8 +44,8 @@ The [Anjoman API key flow](https://anjoman.ai/docs/using/api-keys) supports a pe
 Amounts below are integer micro-USDC, choose an authorized total and per-request budget before running
 
 ```sh
-node scripts/live.mjs request trial-1 /tmp/collective-journal TOTAL_MICRO_USDC REQUEST_MICRO_USDC
-node scripts/live.mjs reconcile trial-1 /tmp/collective-journal TOTAL_MICRO_USDC
+node scripts/live.mts request trial-1 /tmp/collective-journal TOTAL_MICRO_USDC REQUEST_MICRO_USDC
+node scripts/live.mts reconcile trial-1 /tmp/collective-journal TOTAL_MICRO_USDC
 ```
 
 A completed answer must parse as a bounded procedure and pass local transfer verification before a verified report is written
