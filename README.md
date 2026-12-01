@@ -21,6 +21,8 @@ The console opens on a labelled synthetic sample, Run scenario replaces it with 
 
 ## Evidence export and static viewer
 
+[Open the hosted evidence viewer](https://agsemo.github.io/agsemo-collective/), it displays labelled sample data and inspects local reports without running agents or uploading the selected file
+
 ```sh
 node scripts/export-scenario.mts evidence-bundle
 npm run build
