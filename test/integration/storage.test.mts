@@ -20,6 +20,7 @@ test('PostgreSQL enforces tenant isolation, immutable versions and durable revoc
   await admin.query(await readFile(new URL('../../migrations/002_outbox_leases.sql',import.meta.url),'utf8'));
   await admin.query("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='collective_app_test') THEN CREATE ROLE collective_app_test LOGIN PASSWORD 'collective_app_test' NOSUPERUSER NOBYPASSRLS; END IF; END $$");
   await admin.query(await readFile(new URL('../../migrations/003_tasks.sql',import.meta.url),'utf8'));
+  await admin.query(await readFile(new URL('../../migrations/005_task_leases.sql',import.meta.url),'utf8'));
   await admin.query('GRANT USAGE ON SCHEMA public TO collective_app_test');
   await admin.query('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO collective_app_test');
   await admin.query('COMMIT');
@@ -63,8 +64,10 @@ test('PostgreSQL enforces tenant isolation, immutable versions and durable revoc
   const service=new DurableTaskService(recovered,run);
   const [first,duplicate]=await Promise.all([service.submit(principal,'one',{kind:'inventory-transfer'}),service.submit(principal,'one',{kind:'inventory-transfer'})]);
   assert.equal(first.operation_id,duplicate.operation_id);
-  for(let i=0;i<100;i++){if((await service.get(principal,first.operation_id)).state==='succeeded')break;await new Promise(resolve=>setTimeout(resolve,10));}
+  assert.equal((await service.get(principal,first.operation_id)).state,'queued');
+  assert.equal(calls,0);
   const restarted=new DurableTaskService(new MemoryStorage(pool),run);
+  assert.equal(await restarted.workOne(principal),true);
   assert.equal((await restarted.submit(principal,'one',{kind:'inventory-transfer'})).operation_id,first.operation_id);
   assert.equal((await restarted.get(principal,first.operation_id)).state,'succeeded');assert.equal(calls,1);
   await assert.rejects(restarted.submit(principal,'one',{kind:'changed'}),/IDEMPOTENCY_CONFLICT/);

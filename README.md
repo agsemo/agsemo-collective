@@ -151,7 +151,17 @@ Read progress through `GET /v1/operations/{id}` or `GET /v1/tasks/{id}`, another
 
 With `DATABASE_URL`, task operations, results and idempotency keys are stored in PostgreSQL, repeated submissions recover the existing operation after restart
 
-Queued operations resume when the same request is submitted again, an interrupted running operation stays visible for explicit reconciliation and is not automatically repeated
+Apply all migrations including `005_task_leases.sql`, then run a separate worker with the same restricted database role and server-owned credential file
+
+```sh
+node scripts/task-worker.mts
+```
+
+The API only queues durable operations, the worker polls configured scopes and recovers expired execution leases without another browser request, expired credentials cannot claim new work
+
+A fencing token prevents an old worker from publishing a result after its lease expires, synthetic inventory tasks have bounded retries, this does not provide exactly-once external side effects or authorize payment retries
+
+`TASK_WORKER_POLL_MS`, `TASK_WORKER_LEASE_SECONDS` and `TASK_WORKER_MAX_ATTEMPTS` configure polling and recovery limits, defaults are 1000 ms, 30 seconds and three attempts
 
 Without `DATABASE_URL`, task operations remain ephemeral, paid acquisition always uses its separate durable journal
 
