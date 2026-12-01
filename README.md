@@ -111,7 +111,7 @@ Without `DATABASE_URL`, task operations remain ephemeral, paid acquisition alway
 An already installed Ollama model can propose a procedure without receiving the reference implementation or held-out inventory rows
 
 ```sh
-node scripts/local-proposal.mts /tmp/collective-proposal
+node scripts/model-proposal.mts /tmp/collective-proposal
 ```
 
 The default model is `qwen2.5-coder:7b`, override it with `COLLECTIVE_LOCAL_MODEL`, the script does not download models
