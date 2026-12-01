@@ -29,9 +29,9 @@ export async function runDemo({proposal,providerEvidence,storage,access={tenant:
  const attestation=checked.attestation;
  const memory=new CollectiveMemory({keys:new Map([['demo-author',publicKey]]),checkerKeys:new Map([['isolated-checker',checked.publicKey]])});
  memory.publish(capsule,attestation);
- if(storage)await storage.publish(access.tenant,capsule,attestation,{keys:new Map([['demo-author',publicKey]]),checkerKeys:new Map([['isolated-checker',checked.publicKey]])});
+ if(storage)await storage.publish(access,capsule,attestation,{keys:new Map([['demo-author',publicKey]]),checkerKeys:new Map([['isolated-checker',checked.publicKey]])});
  memory.recordOutcome(capsule.capsule_id,{agent:'A',...a.verification,evidence_mode:'synthetic'},access);
- if(storage)await storage.recordOutcome(access.tenant,capsule.capsule_id,1,{taskId:capsule.capsule_id+'-a',agentId:'A',passed:a.verification.passed,evidence:a.verification});
+ if(storage)await storage.recordOutcome(access,capsule.capsule_id,1,{taskId:capsule.capsule_id+'-a',agentId:'A',passed:a.verification.passed,evidence:a.verification});
  events.push({type:'published',capsule_id:capsule.capsule_id});
  const selected=(storage?await storage.search(context,access,{keys:new Map([['demo-author',publicKey]]),checkerKeys:new Map([['isolated-checker',checked.publicKey]])}):memory.search(context,access))[0];
  if(!selected)throw Error('No verified applicable capsule');
@@ -39,12 +39,12 @@ export async function runDemo({proposal,providerEvidence,storage,access={tenant:
  const bCheck=await checkInSeparateProcess({capsule:selected,result:{category:'fire',records:b.records},sourceItems:dataset('transfer',23),category:'fire'});
  b.verification=bCheck.verification;
  memory.recordOutcome(capsule.capsule_id,{agent:'B',...b.verification,evidence_mode:'synthetic'},access);
- if(storage)await storage.recordOutcome(access.tenant,capsule.capsule_id,1,{taskId:capsule.capsule_id+'-b',agentId:'B',passed:b.verification.passed,evidence:b.verification});
+ if(storage)await storage.recordOutcome(access,capsule.capsule_id,1,{taskId:capsule.capsule_id+'-b',agentId:'B',passed:b.verification.passed,evidence:b.verification});
  const incompatible=memory.search({...context,contract_version:'v2'},access);
  let maliciousRejected=false;
  try {await executeProcedure({capsule:{steps:[{op:'call',operation_id:'shell.exec',params:{literal:{command:'echo unsafe'}},save_as:'x'}]},registry:{}});}catch {maliciousRejected=true;}
  memory.revoke(capsule.capsule_id,'Contract changed, revalidation required',access);
- if(storage)await storage.revoke(access.tenant,capsule.capsule_id,1,'Contract changed, revalidation required');
+ if(storage)await storage.revoke(access,capsule.capsule_id,1,'Contract changed, revalidation required');
  const revokedRejected=memory.search(context,access).length===0;
  return {run_id:randomUUID(),created_at:new Date().toISOString(),mode:'synthetic',storage:storage?'postgresql':'ephemeral',origin:proposal?'External procedure executed on synthetic inventory data':'Curated procedure executed on synthetic inventory data',provider_evidence:providerEvidence??null,affiliation:'A and B are software roles operated by the same team',limitations:[...(proposal?[]:['Procedure is authored in code, not discovered by a model']),'No model baseline or measured learning benefit',...(providerEvidence?['Provider delivery is separate from settlement confirmation']:['No live Telegraph purchase in this run'])],agents:[a,b],inputs:{A:dataset('source',11),B:dataset('transfer',23)},verification_keys:{author:publicKey.export({type:'spki',format:'pem'}).toString(),checker:checked.publicKey.export({type:'spki',format:'pem'}).toString()},capsule,attestation,checks:{transfer:b.verification.passed,incompatible:incompatible.length===0,malicious:maliciousRejected,revoked:revokedRejected},outcomes:memory.outcomes(capsule.capsule_id,access),events,cost:{unit:'connector calls',total:a.trace.calls+b.trace.calls,payment_state:providerEvidence?'delivery_reported_settlement_unverified':'not_attempted'}};
 }

@@ -27,19 +27,53 @@ test('PostgreSQL enforces tenant isolation, immutable versions and durable revoc
   const appUrl=new URL(url!);appUrl.username='collective_app_test';appUrl.password='collective_app_test';
   pool=new Pool({connectionString:appUrl.toString()});
   const storage=new MemoryStorage(pool),author=generateKeyPairSync('ed25519'),checker=generateKeyPairSync('ed25519');
-  const tenant=randomUUID(),id=randomUUID();
+  const tenant=randomUUID(),id=randomUUID(),access={tenant,collective:'team'};
   const capsule=signCapsule({kind:'procedure',capsule_id:id,version:1,scope:{tenant,collective:'team'},environment:{domain:'inventory',contract_digest:'v1',contract_version:'v1',runner_fingerprint:'v1',capability_fingerprint:'read'},applicability:{domain:'inventory'},validity:{expires_at:new Date(Date.now()+60000).toISOString()},procedure:{steps:[{op:'return',value:{literal:[]}}]}},author.privateKey,'author');
   const attestation=signAttestation(capsule,{casesPassed:1,casesTotal:1,mode:'synthetic',checkerId:'checker'},checker.privateKey);
-  await storage.publish(tenant,capsule,attestation,{keys:new Map([['author',author.publicKey]]),checkerKeys:new Map([['checker',checker.publicKey]])});
+  await storage.publish(access,capsule,attestation,{keys:new Map([['author',author.publicKey]]),checkerKeys:new Map([['checker',checker.publicKey]])});
   const trust={keys:new Map([['author',author.publicKey]]),checkerKeys:new Map([['checker',checker.publicKey]])};
   assert.equal((await new MemoryStorage(pool).search(capsule.environment,{tenant,collective:'team'},trust)).length,1);
   assert.equal((await storage.search(capsule.environment,{tenant,collective:'team'},{...trust,revokedKeys:new Set(['checker'])})).length,0);
-  assert.equal((await storage.list(tenant)).length,1);assert.equal((await storage.list(randomUUID())).length,0);
+  assert.equal((await storage.list(access)).length,1);assert.equal((await storage.list({...access,tenant:randomUUID()})).length,0);
   await assert.rejects(storage.transaction(tenant,c=>c.query('UPDATE capsule_versions SET payload=$1 WHERE capsule_id=$2',[{},id])),/immutable/);
   await assert.rejects(storage.transaction(tenant,c=>c.query('INSERT INTO capsules(tenant_id,capsule_id) VALUES($1,$2)',[randomUUID(),randomUUID()])),/row-level security/);
-  assert.equal(await storage.revoke(tenant,id,1,'schema changed'),true);
+  const foreign={...access,collective:'other-team'};
+  assert.equal((await storage.list(foreign)).length,0);
+  await assert.rejects(storage.publish(foreign,capsule,attestation,trust),/Scope mismatch/);
+  const {integrity:_oldIntegrity,...originalPayload}=capsule;
+  const collision=signCapsule({...originalPayload,version:2,scope:foreign},author.privateKey,'author');
+  const collisionAttestation=signAttestation(collision,{casesPassed:1,casesTotal:1,mode:'synthetic',checkerId:'checker'},checker.privateKey);
+  await assert.rejects(storage.publish(foreign,collision,collisionAttestation,trust),/Scope mismatch/);
+  const raceTenant=randomUUID(),raceId=randomUUID();
+  const raceAccess=[{tenant:raceTenant,collective:'race-a'},{tenant:raceTenant,collective:'race-b'}];
+  const races=await Promise.allSettled(raceAccess.map((scope,index)=>{
+   const candidate=signCapsule({...originalPayload,capsule_id:raceId,version:index+1,scope},author.privateKey,'author');
+   const proof=signAttestation(candidate,{casesPassed:1,casesTotal:1,mode:'synthetic',checkerId:'checker'},checker.privateKey);
+   return storage.publish(scope,candidate,proof,trust);
+  }));
+  assert.equal(races.filter(x=>x.status==='fulfilled').length,1);
+  const failed=races.find(x=>x.status==='rejected');assert.ok(failed?.status==='rejected');assert.match(String(failed.reason),/Scope mismatch/);
+  assert.equal((await storage.list(raceAccess[0])).length+(await storage.list(raceAccess[1])).length,1);
+
+  const outcome={taskId:'private-task',agentId:'A',passed:true,evidence:{marker:'private-evidence'}};
+  assert.equal(await storage.recordOutcome(access,id,1,outcome),true);
+  assert.equal(await storage.recordOutcome(foreign,id,1,{...outcome,evidence:{marker:'foreign'}}),false);
+  assert.equal(await storage.recordOutcome(foreign,randomUUID(),1,outcome),false);
+  assert.equal(await storage.revoke(foreign,id,1,'foreign'),false);
+  assert.equal(await storage.revoke(foreign,randomUUID(),1,'foreign'),false);
+  assert.equal((await storage.list(access))[0].status,'active');
+  const protectedRows=await storage.transaction(tenant,c=>c.query('SELECT evidence FROM outcomes WHERE capsule_id=$1',[id]));
+  assert.deepEqual(protectedRows.rows,[{evidence:{marker:'private-evidence'}}]);
+  for(const scope of [undefined,{}, {tenant}, {tenant,collective:''}, {tenant:42,collective:'team'}]){
+   await assert.rejects(storage.list(scope as never),/Authenticated collective required/);
+   await assert.rejects(storage.search(capsule.environment,scope as never,trust),/Authenticated collective required/);
+   await assert.rejects(storage.publish(scope as never,capsule,attestation,trust),/Authenticated collective required/);
+   await assert.rejects(storage.revoke(scope as never,id,1,'invalid'),/Authenticated collective required/);
+   await assert.rejects(storage.recordOutcome(scope as never,id,1,outcome),/Authenticated collective required/);
+  }
+  assert.equal(await storage.revoke(access,id,1,'schema changed'),true);
   await pool.end();pool=new Pool({connectionString:appUrl.toString()});
-  assert.equal((await new MemoryStorage(pool).list(tenant))[0].status,'revoked');
+  assert.equal((await new MemoryStorage(pool).list(access))[0].status,'revoked');
   const count=await new MemoryStorage(pool).transaction(tenant,c=>c.query('SELECT count(*)::int AS n FROM outbox'));
   assert.equal(count.rows[0].n,2);
   const recovered=new MemoryStorage(pool);
@@ -57,7 +91,7 @@ test('PostgreSQL enforces tenant isolation, immutable versions and durable revoc
   assert.equal(await recovered.acknowledgeEvent(tenant,retry[0].event_id,retry[0].lease_token),true);
   const report=await runDemo({storage:new MemoryStorage(pool)});
   assert.equal(report.storage,'postgresql');
-  const stored=(await new MemoryStorage(pool).list('demo')).find(row=>row.payload.capsule_id===report.capsule.capsule_id);
+  const stored=(await new MemoryStorage(pool).list({tenant:'demo',collective:'inventory-team'})).find(row=>row.payload.capsule_id===report.capsule.capsule_id);
   assert.equal(stored?.status,'revoked');
   const principal:Principal={tenant,collective:'team',agent:'worker',scopes:['tasks:read','tasks:write']};let calls=0;
   const run=async()=>{calls++;return {passed:true};};

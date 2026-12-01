@@ -123,6 +123,10 @@ Apply all SQL migrations in filename order before using outbox delivery
 
 `MemoryStorage.search` revalidates stored signatures and attestations against the supplied trusted key registry, expired and revoked capsules are excluded
 
+Capsule publication, listing, revocation and outcome recording require both tenant and collective access, a capsule ID cannot acquire versions belonging to a different collective
+
+The lower-level transaction and outbox methods are trusted tenant-worker primitives, they must not be exposed directly to untrusted clients
+
 Trust configuration is supplied by the caller, loading a public key from an untrusted capsule does not make it trusted
 
 `dispatchEvents` delivers leased outbox records to an application callback and acknowledges successful handling, consumers must deduplicate by `event_id` because a crash after handling can cause redelivery
