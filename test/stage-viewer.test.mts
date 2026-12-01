@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { stageViewer } from '../scripts/stage-viewer.mts';
+
+const inputs = [
+  ['web/index.html', '<!doctype html><html><head></head><body><link rel="stylesheet" href="/style.css"><script src="/app.js" type="module"></script></body></html>'],
+  ['web/style.css', 'body { color: black }'],
+  ['dist/web/app.js', "import { x } from './report.js';\nconsole.log(x);"],
+  ['dist/web/report.js', "export const x = './fixture.js';"],
+  ['dist/web/fixture.js', 'export const x = 1;'],
+  ['dist/web/mode.js', "export const mode = 'viewer';"],
+] as const;
+async function fixtureRoot(): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), 'collective-stage-source-'));
+  for (const [path, content] of inputs) {
+    const target = join(root, path);
+    await mkdir(target.slice(0, target.lastIndexOf('/')), { recursive: true });
+    await writeFile(target, content);
+  }
+  return root;
+}
+
+test('stages only the allowlisted browser files with viewer mode and content manifest', async () => {
+  const root = await fixtureRoot();
+  const parent = await mkdtemp(join(tmpdir(), 'collective-stage-output-'));
+  const out = join(parent, 'viewer-dist');
+  try {
+    const manifest = await stageViewer(root, out, 'abc123');
+    const names = (await readdir(out)).sort();
+    assert.deepEqual(names, ['app.js', 'deployment.json', 'fixture.js', 'index.html', 'mode.js', 'report.js', 'style.css'].sort());
+    const html = await readFile(join(out, 'index.html'), 'utf8');
+    assert.match(html, /<meta name="collective-mode" content="viewer">/);
+    assert.match(html, /href="\/style\.css"/);
+    assert.match(html, /src="\/app\.js"/);
+    assert.equal(manifest.revision, 'abc123');
+    const deployment = JSON.parse(await readFile(join(out, 'deployment.json'), 'utf8'));
+    for (const name of names.filter((name) => name !== 'deployment.json')) {
+      const content = await readFile(join(out, name));
+      assert.equal(deployment.files[name].sha256, createHash('sha256').update(content).digest('hex'));
+      assert.equal(deployment.files[name].bytes, content.byteLength);
+    }
+    await assert.rejects(() => stageViewer(root, out), /EEXIST/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test('rejects unapproved browser imports and symlinked inputs', async () => {
+  const root = await fixtureRoot();
+  const parent = await mkdtemp(join(tmpdir(), 'collective-stage-output-'));
+  try {
+    await writeFile(join(root, 'dist/web/app.js'), "import '../private.js';");
+    await assert.rejects(() => stageViewer(root, join(parent, 'bad-import')), /Unexpected browser import/);
+    await writeFile(join(root, 'dist/web/app.js'), 'export const ok = true;');
+    await rm(join(root, 'web/style.css'));
+    await symlink(join(root, 'dist/web/fixture.js'), join(root, 'web/style.css'));
+    await assert.rejects(() => stageViewer(root, join(parent, 'bad-symlink')), /Refusing symlink/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test('rejects external page assets instead of copying their targets', async () => {
+  const root = await fixtureRoot();
+  const parent = await mkdtemp(join(tmpdir(), 'collective-stage-output-'));
+  try {
+    await writeFile(join(root, 'web/index.html'), '<html><head></head><script src="https://example.test/a.js"></script><link href="/style.css"></html>');
+    await assert.rejects(() => stageViewer(root, join(parent, 'bad-html')), /Unexpected external or parent asset reference/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(parent, { recursive: true, force: true });
+  }
+});

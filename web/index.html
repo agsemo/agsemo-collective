@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <!-- Static deployments omit this value and resolve to read-only viewer mode -->
   <title>Collective operations console</title>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -13,13 +14,14 @@
     <div class="top-row">
       <a class="brand" href="/">agsemo / collective <span>operations console</span></a>
       <div class="top-actions">
-        <button id="run" type="button">Run scenario</button>
+        <button id="run" type="button" disabled>Run scenario</button>
         <label>Inspect saved evidence <input id="import" type="file" accept="application/json,.json"></label>
       </div>
     </div>
     <ul id="labels" class="labels" aria-label="Provenance labels"></ul>
     <p id="status" class="status" role="status" aria-live="polite"></p>
   </header>
+  <p id="mode-notice">This deployment can inspect evidence; it does not execute agents</p>
   <div id="banner" class="banner" hidden></div>
   <nav aria-label="Console views">
     <div id="tabs" class="tabs" role="tablist" aria-label="Console views"></div>

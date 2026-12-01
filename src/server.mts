@@ -10,6 +10,11 @@ import {fileURLToPath} from 'node:url';
 import {runDemo} from './demo.mts';
 import {runScenario} from './scenario.mts';
 
+function htmlForMode(html: string, value: string | undefined): string {
+ const mode=value==='live'||value==='viewer'||value==='local'?value:'viewer';
+ return html.replace('</head>',`<meta name="collective-mode" content="${mode}"></head>`);
+}
+
 export function createApp({storage,credentials=[]}:{storage?:MemoryStorage;credentials?:Credential[]}={}) {
  const resolveIdentity=identityResolver(credentials);
  const execute=(principal:Principal)=>runDemo({storage,access:{tenant:principal.tenant,collective:principal.collective}});
@@ -41,9 +46,11 @@ export function createApp({storage,credentials=[]}:{storage?:MemoryStorage;crede
     if(req.headers['content-type']!=='application/json')return send(415,{error:'JSON required'});
     return send(200,await runDemo({storage}));
    }
-   const assets:Record<string,[string,string]>={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/report.js':['report.js','text/javascript; charset=utf-8'],'/fixture.js':['fixture.js','text/javascript; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8']};
+   const assets:Record<string,[string,string]>={'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/report.js':['report.js','text/javascript; charset=utf-8'],'/fixture.js':['fixture.js','text/javascript; charset=utf-8'],'/mode.js':['mode.js','text/javascript; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8']};
    if(req.method==='GET'&&req.url!==undefined&&Object.hasOwn(assets,req.url)) {
-    const [file,type]=assets[req.url];return send(200,await readFile(new URL(file.endsWith('.js')?'../dist/web/'+file:'../web/'+file,import.meta.url)),type);
+    const [file,type]=assets[req.url];
+    const content=await readFile(new URL(file.endsWith('.js')?'../dist/web/'+file:'../web/'+file,import.meta.url));
+    return send(200,req.url==='/'?htmlForMode(content.toString(),process.env.COLLECTIVE_MODE??'local'):content,type);
    }
    send(404,{error:'Not found'});
   } catch(error) {if(error instanceof TaskError)send(error.status,{error:error.message});else send(500,{error:'Run failed'});}

@@ -1,4 +1,5 @@
 import { SAMPLE_REPORT } from './fixture.js';
+import { deploymentMode, capabilitiesForMode } from './mode.js';
 import {
   adaptDemoReport,
   parseConsoleReport,
@@ -782,6 +783,30 @@ let current: ConsoleReport = SAMPLE_REPORT;
 let currentIsSample = true;
 let currentIsImported = false;
 let sourceReport:unknown = SAMPLE_REPORT;
+// Every new user action invalidates pending responses from earlier actions.
+let actionGeneration = 0;
+const capabilities = capabilitiesForMode(deploymentMode());
+
+function updateRunAvailability(): void {
+  const button = byId('run') as HTMLButtonElement;
+  button.disabled = !capabilities.canRunScenario;
+  const notice = document.getElementById('mode-notice');
+  if (notice) notice.hidden = capabilities.canRunScenario;
+  button.title = capabilities.runDisabledReason ?? '';
+  if (!capabilities.canRunScenario) setStatus(capabilities.runDisabledReason ?? 'Scenario execution is unavailable');
+}
+
+function beginAction(): number {
+  actionGeneration += 1;
+  const runButton = byId('run') as HTMLButtonElement;
+  runButton.disabled = !capabilities.canRunScenario;
+  runButton.setAttribute('aria-busy', 'false');
+  return actionGeneration;
+}
+
+function isCurrentAction(generation: number): boolean {
+  return generation === actionGeneration;
+}
 
 function render(report: ConsoleReport, isSample: boolean, imported=false): void {
   currentIsImported=imported;
@@ -824,8 +849,14 @@ async function post(path: string): Promise<Response> {
 }
 
 async function runScenario(): Promise<void> {
+  if (!capabilities.canRunScenario) {
+    setStatus(capabilities.runDisabledReason ?? 'Scenario execution is unavailable');
+    return;
+  }
+  const generation = beginAction();
   const button = byId('run') as HTMLButtonElement;
   button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
   setStatus('Running the scenario and checking its results');
   try {
     let source = '/api/scenario';
@@ -836,6 +867,7 @@ async function runScenario(): Promise<void> {
     }
     if (!response.ok) throw new Error(`The run failed (${source} answered ${response.status}). The previous report is still shown.`);
     const raw:unknown=await response.json();
+    if (!isCurrentAction(generation)) return;
     const { report, adapted } = parseReportResponse(raw);
     sourceReport=raw;
     render(report, false);
@@ -845,9 +877,13 @@ async function runScenario(): Promise<void> {
         : `Loaded run ${report.run_id} from ${source}.`,
     );
   } catch (error) {
+    if (!isCurrentAction(generation)) return;
     setStatus(error instanceof Error ? error.message : 'The run failed', true);
   } finally {
-    button.disabled = false;
+    if (isCurrentAction(generation)) {
+      button.disabled = !capabilities.canRunScenario;
+      button.setAttribute('aria-busy', 'false');
+    }
   }
 }
 
@@ -882,6 +918,7 @@ buildTabs();
 render(SAMPLE_REPORT, true);
 selectTab(initialView(), false);
 setStatus('Showing sample data. Nothing has been run yet.');
+updateRunAvailability();
 window.addEventListener('hashchange', () => {
   const wanted = initialView();
   if (wanted !== activeView) selectTab(wanted, false);
@@ -893,13 +930,15 @@ byId('run').addEventListener('click', () => {
 byId('import').addEventListener('change',async event=>{
  const input=event.currentTarget;if(!(input instanceof HTMLInputElement))return;
  const file=input.files?.[0];if(!file)return;
+ const generation=beginAction();
  try {
   if(file.size>2*1024*1024)throw Error('Evidence file exceeds 2 MB');
   const parsed:unknown=JSON.parse(await file.text());
+  if(!isCurrentAction(generation))return;
   const source=typeof parsed==='object'&&parsed!==null&&'bundle_format' in parsed&&parsed.bundle_format==='agsemo-console-evidence/1'
    ? ('source_report' in parsed?parsed.source_report:('report' in parsed?parsed.report:parsed)):parsed;
   const loaded=parseReportResponse(source);sourceReport=source;render(loaded.report,false,true);
   setStatus('Imported file: unverified claims, run the offline verifier to check signatures and included results');
- }catch(error){setStatus(error instanceof Error?error.message:'Import failed',true);}
- input.value='';
+ }catch(error){if(isCurrentAction(generation))setStatus(error instanceof Error?error.message:'Import failed',true);}
+ if(isCurrentAction(generation))input.value='';
 });

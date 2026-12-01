@@ -19,6 +19,24 @@ Open `http://127.0.0.1:3000`, select Run scenario, then inspect or export the ev
 
 The console opens on a labelled synthetic sample, Run scenario replaces it with a fresh local run from `POST /api/scenario`
 
+## Evidence export and static viewer
+
+```sh
+node scripts/export-scenario.mts evidence-bundle
+npm run build
+node scripts/stage-viewer.mts viewer-dist
+```
+
+Both commands require a new output directory and never replace an existing bundle
+
+The evidence bundle contains a freshly executed scripted scenario, a fixed dataset seed and a SHA-256 manifest, source revision and worktree status are recorded, fresh keys and timestamps differ between runs
+
+Serve `viewer-dist` at the root of a static site, its Run button is disabled and local evidence imports remain in the browser, missing or unknown deployment modes also disable execution
+
+`firebase.json` provides static hosting headers and publishes only `viewer-dist`, select a separate project explicitly when deploying, no hosting resources are created by the staging command
+
+The Node server defaults to local execution, `COLLECTIVE_MODE=viewer` changes the UI only and is not server authorization, the legacy demo endpoints must remain restricted to synthetic deployments without payment credentials
+
 ## Scenario
 
 One run covers three same-operator roles on synthetic inventory data
