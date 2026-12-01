@@ -168,3 +168,13 @@ node scripts/transfer-suite.mts /tmp/collective-proposal/proposal.json /tmp/coll
 This evaluates the frozen procedure on 30 deterministic synthetic cases with different categories and pagination boundaries, failures retain connector call counts
 
 The public fixture generator is not a secret benchmark, this check does not measure a model baseline or generalization to other task families
+
+## Durable provenance graphs
+
+Apply `migrations/004_provenance.sql` and grant the restricted application role access to its four provenance tables
+
+`ProvenanceStorage.load(access)` restores a tenant-and-collective graph through the graph validator, `save(access, graph, expectedRevision)` atomically creates the next snapshot
+
+A stale revision fails instead of overwriting another writer, completed snapshots cannot be changed or extended, stored rows are validated again when loaded
+
+The adapter is separate from the built-in scenario, which still constructs its provenance graph in memory
