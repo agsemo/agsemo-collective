@@ -23,6 +23,7 @@ try {
  if(!verification.passed)throw Error('Author verification failed');
  const report=await runDemo({proposal});
  await writeFile(join(output,'transfer.json'),JSON.stringify(report,null,2),{flag:'wx'});
+ if(Object.values(report.checks).some(passed=>passed!==true))throw Error('Frozen transfer or rejection gate failed');
  console.log(JSON.stringify({author_passed:true,checks:report.checks,proposal_sha256:metadata.proposal_sha256}));
 }catch(error){
  await writeFile(join(output,'failure.json'),JSON.stringify({error:error instanceof Error?error.message:'Unknown evaluation failure'},null,2),{flag:'wx'});

@@ -79,6 +79,8 @@ if(!proposal){await writeFile(join(output,'failure.json'),JSON.stringify({model,
 await writeFile(join(output,'proposal.json'),JSON.stringify(proposal,null,2));
 try {
  const report=await runDemo({proposal});
+ await writeFile(join(output,'transfer.json'),JSON.stringify(report,null,2));
+ if(Object.values(report.checks).some(passed=>passed!==true))throw Error('Frozen transfer or rejection gate failed');
  await writeFile(join(output,'verified.json'),JSON.stringify({...report,generator:{kind:'local-model',model,digest:selected.digest,attempts}},null,2));
  console.log(JSON.stringify({model,checks:report.checks,output}));
 }catch(error){
