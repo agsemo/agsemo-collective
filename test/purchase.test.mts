@@ -16,9 +16,9 @@ test('lost response holds budget across restart and never repeats purchase',asyn
  }finally{await rm(directory,{recursive:true,force:true});}
 });
 test('reconciles an existing job with GET and preserves reported cost separately',async()=>{
- const directory=await mkdtemp(join(tmpdir(),'collective-'));const methods=[];
+ const directory=await mkdtemp(join(tmpdir(),'collective-'));const methods:string[]=[];
  try {
-  const journal=new PurchaseJournal({directory,totalMicroUsdc:100,apiKey:'test',fetchImpl:async(url,options)=>{methods.push(options.method??'GET');return {ok:true,status:200,json:async()=>methods.length===1?{status:'running',jobId:'job-1'}:{status:'complete',answer:'{}',costUsd:0.00001}};}});
+  const journal=new PurchaseJournal({directory,totalMicroUsdc:100,apiKey:'test',fetchImpl:async(url,options)=>{methods.push(options?.method??'GET');return {ok:true,status:200,json:async()=>methods.length===1?{status:'running',jobId:'job-1'}:{status:'complete',answer:'{}',costUsd:0.00001}};}});
   assert.equal((await journal.perform({id:'a',message:'Public task',maxMicroUsdc:60})).state,'running');
   assert.equal((await journal.reconcile('a')).state,'delivered');assert.deepEqual(methods,['POST','GET']);
  }finally{await rm(directory,{recursive:true,force:true});}

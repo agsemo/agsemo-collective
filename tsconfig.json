@@ -15,6 +15,6 @@
   "include": [
     "src/**/*.mts",
     "scripts/**/*.mts",
-    "test/integration/**/*.mts"
+    "test/**/*.mts"
   ]
 }
