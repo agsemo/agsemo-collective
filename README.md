@@ -15,7 +15,36 @@ npm test
 npm start
 ```
 
-Open `http://127.0.0.1:3000`, select Run transfer, then inspect or export the evidence
+Open `http://127.0.0.1:3000`, select Run scenario, then inspect or export the evidence
+
+The console opens on a labelled synthetic sample, Run scenario replaces it with a fresh local run from `POST /api/scenario`
+
+## Scenario
+
+One run covers three same-operator roles on synthetic inventory data
+
+- Agent A explores contract v1, the isolated checker verifies the procedure on a held-out dataset and a signed capsule is published
+- Agent B starts with empty memory and different records, selects reuse and returns the exact expected records
+- Agent C works against contract v2, the v1 capsule is excluded before execution and C explores instead
+- A hostile capsule is quarantined, the v1 capsule is then revoked and a repeated B task is blocked
+
+The six views show the task timeline with decision reasons, capsule evidence levels, the transfer comparison, budget and purchase evidence, the conflict and revocation queue, and release gates with the benchmark summary
+
+No purchase is attempted in the local scenario, the budget view stays empty until a live request is reconciled
+
+## Benchmark
+
+```sh
+node scripts/benchmark.mts
+```
+
+Four arms solve 30 held-out synthetic tasks in three families with the same tools and call budget: no memory, unverified text memory, verified capsules and a no-provenance ablation
+
+With seed 1 the verified-capsule arm keeps success at 1.00 with 196 connector calls against 238 for no memory and has no stale executions, break-even is about 28 reuses once authoring and verification are counted
+
+Text memory and the ablation fail all 10 schema-drift tasks, their negative transfer rate is 0.33
+
+Solvers are scripted, one operator ran every arm, the success difference has no discordant pairs so no significance is claimed
 
 Inspect saved evidence loads a local JSON file up to 2 MB without uploading it, imported results are unverified claims until checked with the offline verifier
 

@@ -8,6 +8,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {runDemo} from './demo.mts';
+import {runScenario} from './scenario.mts';
 
 export function createApp({storage,credentials=[]}:{storage?:MemoryStorage;credentials?:Credential[]}={}) {
  const resolveIdentity=identityResolver(credentials);
@@ -30,6 +31,11 @@ export function createApp({storage,credentials=[]}:{storage?:MemoryStorage;crede
     return send(404,{error:'Not found'});
    }
    if(req.method==='GET'&&req.url==='/health')return send(200,{status:'ok',mode:'local-synthetic'});
+   if(req.method==='POST'&&req.url==='/api/scenario') {
+    if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)return send(403,{error:'Origin rejected'});
+    if(req.headers['content-type']!=='application/json')return send(415,{error:'JSON required'});
+    return send(200,await runScenario());
+   }
    if(req.method==='POST'&&req.url==='/api/demo') {
     if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)return send(403,{error:'Origin rejected'});
     if(req.headers['content-type']!=='application/json')return send(415,{error:'JSON required'});
