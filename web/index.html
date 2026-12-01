@@ -4,41 +4,86 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <!-- Static deployments omit this value and resolve to read-only viewer mode -->
-  <title>Collective operations console</title>
+  <meta name="description" content="Explore how agents share checked procedures, compare results and refuse incompatible knowledge">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="agsemo collective">
+  <meta property="og:title" content="Follow the work between agents · agsemo collective">
+  <meta property="og:description" content="Explore shared procedures, results and the checks behind them, try the example or open your own report">
+  <meta property="og:url" content="https://agsemo-collective.web.app/">
+  <meta property="og:image" content="https://agsemo-collective.web.app/social-preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Agent A learns a procedure, it is checked with its conditions and evidence, then agent B reuses it on different data">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Follow the work between agents · agsemo collective">
+  <meta name="twitter:description" content="Explore shared procedures, results and the checks behind them">
+  <meta name="twitter:image" content="https://agsemo-collective.web.app/social-preview.png">
+  <meta name="twitter:image:alt" content="A procedure moves from agent A through a check to agent B">
+  <title>agsemo collective · Evidence viewer</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <a class="skip" href="#panel">Skip to content</a>
+  <a class="skip" href="#panel">Skip to report</a>
   <header class="top">
-    <div class="top-row">
-      <a class="brand" href="/">agsemo / collective <span>operations console</span></a>
-      <div class="top-actions">
-        <button id="run" type="button" disabled>Run scenario</button>
-        <label>Inspect saved evidence <input id="import" type="file" accept="application/json,.json"></label>
-      </div>
-    </div>
-    <ul id="labels" class="labels" aria-label="Provenance labels"></ul>
-    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <a class="brand" href="/" aria-label="agsemo collective home"><span class="brand-mark" aria-hidden="true">a:c</span> agsemo collective</a>
+    <div class="top-actions"><span class="viewer-label">Evidence viewer</span><button id="export-report" class="secondary" type="button">Export report</button></div>
   </header>
-  <p id="mode-notice">This deployment can inspect evidence; it does not execute agents</p>
-  <div id="banner" class="banner" hidden></div>
-  <nav aria-label="Console views">
-    <div id="tabs" class="tabs" role="tablist" aria-label="Console views"></div>
-  </nav>
-  <main id="panel" tabindex="-1">
-    <section id="view-timeline" class="view" role="tabpanel" aria-labelledby="tab-timeline" hidden></section>
-    <section id="view-capsules" class="view" role="tabpanel" aria-labelledby="tab-capsules" hidden></section>
-    <section id="view-transfer" class="view" role="tabpanel" aria-labelledby="tab-transfer" hidden></section>
-    <section id="view-budget" class="view" role="tabpanel" aria-labelledby="tab-budget" hidden></section>
-    <section id="view-queue" class="view" role="tabpanel" aria-labelledby="tab-queue" hidden></section>
-    <section id="view-operations" class="view" role="tabpanel" aria-labelledby="tab-operations" hidden></section>
-  </main>
-  <footer class="limits" aria-labelledby="limits-title">
-    <h2 id="limits-title">What this run does not show</h2>
-    <ul id="limitations"></ul>
+  <section class="intro" id="intro" aria-labelledby="intro-title">
+    <div class="intro-content">
+      <p class="eyebrow">A shared procedure, a traceable result</p>
+      <h1 id="intro-title">Follow the work <br>between agents</h1>
+      <p id="intro-copy" class="intro-copy">See what one agent learned, how another reused it, and why an incompatible procedure was refused</p>
+      <div class="entry-actions">
+        <button id="explore-example" type="button">Explore example <span aria-hidden="true">→</span></button>
+        <label class="import-control secondary">Import report<input id="import" type="file" accept="application/json,.json" aria-label="Import report" aria-describedby="import-help"></label>
+        <button id="run" type="button" hidden disabled>Run scenario</button>
+      </div>
+      <p id="run-help" class="helper" hidden>Runs a synthetic A → B → C scenario with built-in procedures, no API key or payment needed</p>
+      <p class="helper" id="import-help">Have a report? Open a JSON file, up to 2 MB, it stays on your device</p>
+      <button id="download-example" class="text-button" type="button">Download example JSON</button>
+    </div>
+    <div class="procedure-preview" aria-label="How procedure sharing works">
+      <p class="preview-title">How it works</p>
+      <ol class="pathway">
+        <li><span class="agent-mark" aria-hidden="true">A</span><div><strong>Learn the procedure</strong><p>An agent solves an API task</p></div></li>
+        <li class="pathway-check"><span class="agent-mark" aria-hidden="true">✓</span><div><strong>Check before sharing</strong><p>The procedure and its conditions travel together</p></div></li>
+        <li><span class="agent-mark" aria-hidden="true">B</span><div><strong>Reuse on different data</strong><p>Compare the result with a run without it</p></div></li>
+      </ol>
+      <p class="preview-note">A different API contract needs a new check</p>
+    </div>
+  </section>
+  <section class="report-context" aria-label="Current report">
+    <div class="report-heading"><div><strong id="report-source">Example report</strong><span id="import-name" class="muted"></span></div><button id="reset-example" class="text-button" type="button" hidden>Back to example</button></div>
+    <ul id="labels" class="labels" aria-label="Report provenance"></ul>
+    <div id="banner" class="banner" hidden></div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </section>
+  <div class="workspace">
+    <nav aria-label="Report sections">
+      <p class="nav-title">Explore the report</p>
+      <div id="tabs" class="tabs" role="tablist" aria-orientation="vertical" aria-label="Console views"></div>
+      <details class="viewer-help"><summary>How to use this viewer</summary>
+        <p>Start with the example, or download its JSON and import it to try the full flow</p>
+        <p>For your own run, import report.json from the scenario export or an evidence bundle from this viewer</p>
+        <p id="mode-notice">This viewer opens reports locally, running agents requires the local app</p>
+        <a href="https://github.com/agsemo/agsemo-collective#run-locally" target="_blank" rel="noopener noreferrer">Run the app locally ↗</a>
+      </details>
+    </nav>
+    <main id="panel" tabindex="-1">
+      <section id="view-timeline" class="view" role="tabpanel" aria-labelledby="tab-timeline" hidden></section>
+      <section id="view-capsules" class="view" role="tabpanel" aria-labelledby="tab-capsules" hidden></section>
+      <section id="view-transfer" class="view" role="tabpanel" aria-labelledby="tab-transfer" hidden></section>
+      <section id="view-budget" class="view" role="tabpanel" aria-labelledby="tab-budget" hidden></section>
+      <section id="view-queue" class="view" role="tabpanel" aria-labelledby="tab-queue" hidden></section>
+      <section id="view-operations" class="view" role="tabpanel" aria-labelledby="tab-operations" hidden></section>
+    </main>
+  </div>
+  <footer class="limits">
+    <details><summary>What this report does not establish</summary><ul id="limitations"></ul></details>
+    <div class="footer-note"><a href="https://github.com/agsemo/agsemo-collective" target="_blank" rel="noopener noreferrer">Source code on GitHub ↗</a><span id="deployment-version">Local development</span></div>
   </footer>
-  <noscript><p class="noscript">The console needs JavaScript to render the report.</p></noscript>
+  <noscript><p class="noscript">Enable JavaScript to explore a report, no account is needed</p></noscript>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

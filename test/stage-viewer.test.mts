@@ -9,6 +9,7 @@ import { stageViewer } from '../scripts/stage-viewer.mts';
 const inputs = [
   ['web/index.html', '<!doctype html><html><head></head><body><a href="/">Home</a><link rel="stylesheet" href="/style.css"><script src="/app.js" type="module"></script></body></html>'],
   ['web/style.css', 'body { color: black }'],
+  ['web/social-preview.png', Buffer.from([137,80,78,71,13,10,26,10])],
   ['dist/web/app.js', "import { x } from './report.js';\nconsole.log(x);"],
   ['dist/web/report.js', "export const x = './fixture.js';"],
   ['dist/web/fixture.js', 'export const x = 1;'],
@@ -31,7 +32,7 @@ test('stages only the allowlisted browser files with viewer mode and content man
   try {
     const manifest = await stageViewer(root, out, 'abc123');
     const names = (await readdir(out)).sort();
-    assert.deepEqual(names, ['app.js', 'deployment.json', 'fixture.js', 'index.html', 'mode.js', 'report.js', 'style.css'].sort());
+    assert.deepEqual(names, ['app.js', 'deployment.json', 'fixture.js', 'index.html', 'mode.js', 'report.js', 'style.css', 'social-preview.png'].sort());
     const html = await readFile(join(out, 'index.html'), 'utf8');
     assert.match(html, /<meta name="collective-mode" content="viewer">/);
     assert.match(html, /href="\.\/style\.css"/);

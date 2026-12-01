@@ -8,6 +8,7 @@ const execFileAsync = promisify(execFile);
 const BASE_FILES = [
   ['web/index.html', 'index.html'],
   ['web/style.css', 'style.css'],
+  ['web/social-preview.png', 'social-preview.png'],
   ['dist/web/app.js', 'app.js'],
   ['dist/web/report.js', 'report.js'],
   ['dist/web/fixture.js', 'fixture.js'],
@@ -33,7 +34,9 @@ function assertClosedBrowserImports(name: string, source: string, stagedNames: R
   }
   if (/\bimport\s*\(/.test(source)) throw new Error(`Dynamic browser import found in ${name}`);
 }
-export async function stageViewer(sourceRoot: string, outputDir: string, revision: string | null = null): Promise<Record<string, unknown>> {
+export async function stageViewer(sourceRoot: string, outputDir: string, revision: string | null = null, releaseTag: string | null = null): Promise<Record<string, unknown>> {
+  if (releaseTag !== null && !/^v1\.0\.0-alpha\.(0|[1-9][0-9]*)$/.test(releaseTag)) throw new Error('Invalid viewer release tag');
+  if (revision !== null && !/^[0-9a-f]{1,40}$/.test(revision)) throw new Error('Invalid source revision');
   const root = resolve(sourceRoot);
   const output = resolve(outputDir);
   const files: Array<readonly [string, string]> = [...BASE_FILES, REQUIRED_MODE_FILE];
@@ -52,7 +55,7 @@ export async function stageViewer(sourceRoot: string, outputDir: string, revisio
   html = html.replaceAll('href="/style.css"', 'href="./style.css"').replaceAll('src="/app.js"', 'src="./app.js"').replaceAll('href="/"', 'href="./"');
   const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
   html = html.replace('<head>', `<head>\n  <meta http-equiv="Content-Security-Policy" content="${csp}">\n  <meta name="referrer" content="no-referrer">`);
-  html = html.replace('</head>', '  <meta name="collective-mode" content="viewer">\n</head>');
+  html = html.replace('</head>', `  <meta name="collective-mode" content="viewer">\n  <meta name="collective-revision" content="${revision ?? ''}">\n  <meta name="collective-release" content="${releaseTag?.slice(1) ?? ''}">\n</head>`);
   if (!html.includes('name="collective-mode" content="viewer"')) throw new Error('Could not set viewer mode');
   copied.set('index.html', Buffer.from(html));
   await mkdir(output, { recursive: false });
@@ -60,6 +63,7 @@ export async function stageViewer(sourceRoot: string, outputDir: string, revisio
     schema_version: 1,
     mode: 'viewer',
     revision,
+    release_tag: releaseTag,
     files: Object.fromEntries([...copied].map(([name, content]) => [name, { sha256: digest(content), bytes: content.byteLength }])),
   };
   for (const [name, content] of copied) await writeFile(join(output, name), content, { flag: 'wx' });
@@ -75,6 +79,6 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   const outArg = process.argv[2] ?? firebase.hosting.public;
   if (resolve(root, outArg) !== resolve(root, firebase.hosting.public)) throw new Error('OUTPUT_DIR must match firebase.json hosting.public');
   const revision = await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: root }).then((result) => result.stdout.trim()).catch(() => null);
-  const manifest = await stageViewer(root, outArg, revision);
+  const manifest = await stageViewer(root, outArg, revision, process.env.VIEWER_RELEASE_TAG ?? null);
   console.log(JSON.stringify({ output: outArg, mode: 'viewer', revision, assets: Object.keys(manifest.files as object) }));
 }

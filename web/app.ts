@@ -290,7 +290,8 @@ function renderTask(task: TaskEntry): HTMLElement {
       ),
     );
   }
-  card.append(h('div', 'cols', [reasons, actions]));
+  const details = h('details', 'task-details');
+  details.append(h('summary', undefined, 'View steps and checks'), h('div', 'cols', [reasons, actions]));
   const outcome = h('div', `result tone-${outcomeTone}`);
   outcome.append(h('strong', undefined, task.outcome.summary), paragraph(`Checked: ${task.outcome.checked}`));
   const meta: string[] = [];
@@ -298,12 +299,12 @@ function renderTask(task: TaskEntry): HTMLElement {
   if (task.outcome.duration_ms !== undefined) meta.push(`${task.outcome.duration_ms} ms`);
   if (meta.length > 0) outcome.append(paragraph(meta.join(' · '), 'muted'));
   if (task.cost) outcome.append(h('p', 'muted', ['Cost: ', moneyCell(task.cost, '')]));
-  card.append(outcome);
+  card.append(outcome, details);
   return card;
 }
 
 function renderTimeline(root: HTMLElement, report: ConsoleReport): void {
-  root.replaceChildren(h('h2', undefined, 'Task timeline'));
+  root.replaceChildren(h('h2', undefined, 'Task timeline'), paragraph('Follow each agent’s decision and result, open a card to inspect the steps', 'view-intro muted'));
   if (!report.tasks) {
     root.append(unavailable('tasks'));
     return;
@@ -406,7 +407,7 @@ function renderCapsule(capsule: CapsuleEntry): HTMLElement {
 }
 
 function renderCapsules(root: HTMLElement, report: ConsoleReport): void {
-  root.replaceChildren(h('h2', undefined, 'Capsule cards'));
+  root.replaceChildren(h('h2', undefined, 'Capsule cards'), paragraph('A capsule is a procedure with its conditions, evidence and sharing permissions', 'view-intro muted'));
   if (!report.capsules) {
     root.append(unavailable('capsules'));
     return;
@@ -446,7 +447,7 @@ function describeDelta(runs: TransferRun[]): HTMLElement[] {
 }
 
 function renderTransfer(root: HTMLElement, report: ConsoleReport): void {
-  root.replaceChildren(h('h2', undefined, 'Transfer: A to capsule to B'));
+  root.replaceChildren(h('h2', undefined, 'Transfer: A to capsule to B'), paragraph('Compare reuse with a run without the procedure, then inspect refused transfers', 'view-intro muted'));
   const transfer = report.transfer;
   if (!transfer) {
     root.append(unavailable('a transfer section'));
@@ -613,7 +614,7 @@ function formatMetric(metric: BenchmarkMetric, value: number | null | undefined)
 }
 
 function renderOperations(root: HTMLElement, report: ConsoleReport, onExport: () => void): void {
-  root.replaceChildren(h('h2', undefined, 'Operations'));
+  root.replaceChildren(h('h2', undefined, 'Operations'), paragraph('Inspect recorded checks and export the complete report', 'view-intro muted'));
   const ops = report.operations;
 
   root.append(h('h3', undefined, 'Gate checks'));
@@ -700,13 +701,18 @@ function renderLabels(report: ConsoleReport): void {
   );
 }
 
-function renderBanner(report: ConsoleReport, isSample: boolean): void {
+function renderBanner(report: ConsoleReport, isSample: boolean, imported = false): void {
   const banner = byId('banner');
   banner.hidden = false;
   banner.className = 'banner';
-  if (isSample) {
+  banner.replaceChildren();
+  if (imported) {
+    banner.classList.add('banner-imported');
+    banner.append(h('strong', undefined, 'Imported file: unverified claims'), ' Signatures, outcomes and payments are claims in the file, not checks performed here');
+    if (isSample) banner.append(' This is an invented example, not a real run');
+  } else if (isSample) {
     banner.classList.add('banner-sample');
-    banner.replaceChildren(h('strong', undefined, 'Sample data'), ' This report is invented to show every view. Nothing was run. Use Run scenario to execute one.');
+    banner.replaceChildren(h('strong', undefined, 'Sample data'), ' Invented data to explore the interface, no agents ran and no payment was made');
   } else if (report.labels.data === 'synthetic') {
     banner.replaceChildren(h('strong', undefined, 'Synthetic data'), ` Run ${report.run_id}, created ${when(report.created_at)}. Inputs are invented, so this is not production evidence.`);
   } else {
@@ -746,8 +752,8 @@ function buildTabs(): void {
     const keys = VIEWS.map((view) => view.key);
     const at = keys.indexOf(activeView);
     let next = -1;
-    if (event.key === 'ArrowRight') next = (at + 1) % keys.length;
-    else if (event.key === 'ArrowLeft') next = (at - 1 + keys.length) % keys.length;
+    if ((event.key === 'ArrowRight' || event.key === 'ArrowDown')) next = (at + 1) % keys.length;
+    else if ((event.key === 'ArrowLeft' || event.key === 'ArrowUp')) next = (at - 1 + keys.length) % keys.length;
     else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = keys.length - 1;
     if (next < 0) return;
@@ -789,11 +795,13 @@ const capabilities = capabilitiesForMode(deploymentMode());
 
 function updateRunAvailability(): void {
   const button = byId('run') as HTMLButtonElement;
+  button.hidden = !capabilities.canRunScenario;
   button.disabled = !capabilities.canRunScenario;
+  const runHelp = document.getElementById('run-help');
+  if (runHelp) runHelp.hidden = !capabilities.canRunScenario;
   const notice = document.getElementById('mode-notice');
   if (notice) notice.hidden = capabilities.canRunScenario;
   button.title = capabilities.runDisabledReason ?? '';
-  if (!capabilities.canRunScenario) setStatus(capabilities.runDisabledReason ?? 'Scenario execution is unavailable');
 }
 
 function beginAction(): number {
@@ -813,8 +821,13 @@ function render(report: ConsoleReport, isSample: boolean, imported=false): void 
   current = report;
   currentIsSample = isSample;
   renderLabels(report);
-  renderBanner(report, isSample);
-  if(imported)byId('banner').replaceChildren(h('strong',undefined,'Imported file: unverified claims'), ' Signatures, outcomes and payment states are reported by this file, not verified by the console');
+  renderBanner(report, isSample, imported);
+  const origin = document.getElementById('report-source');
+  if (origin) origin.textContent = imported ? (isSample ? 'Imported example · unverified' : 'Imported file · unverified') : isSample ? 'Example report' : 'Current scenario report';
+  const importName = document.getElementById('import-name');
+  if (importName && !imported) importName.textContent = '';
+  const reset = document.getElementById('reset-example');
+  if (reset) reset.hidden = isSample && !imported;
   renderTimeline(byId('view-timeline'), report);
   renderCapsules(byId('view-capsules'), report);
   renderTransfer(byId('view-transfer'), report);
@@ -909,6 +922,37 @@ function exportBundle(): void {
   setStatus(`Evidence bundle for ${current.run_id} downloaded${currentIsSample ? ' (sample data, not a real run)' : ''}.`);
 }
 
+function downloadExample(): void {
+  const bundle = {
+    bundle_format: 'agsemo-console-evidence/1',
+    exported_at: new Date().toISOString(),
+    is_sample_fixture: true,
+    is_imported_report: false,
+    example_notice: 'Invented example data for exploring the console. Nothing was run.',
+    source_report: SAMPLE_REPORT,
+    labels: SAMPLE_REPORT.labels,
+    limitations: SAMPLE_REPORT.limitations,
+    report: SAMPLE_REPORT,
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `example-evidence-${SAMPLE_REPORT.run_id}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  setStatus('Example JSON downloaded, choose Import report and select that file to try it');
+}
+
+function resetExample(view: ViewKey = 'timeline'): void {
+  beginAction();
+  sourceReport = SAMPLE_REPORT;
+  render(SAMPLE_REPORT, true);
+  selectTab(view, false);
+  setStatus('');
+}
+
 function initialView(): ViewKey {
   const wanted = location.hash.slice(1);
   return VIEWS.find((view) => view.key === wanted)?.key ?? 'timeline';
@@ -917,7 +961,7 @@ function initialView(): ViewKey {
 buildTabs();
 render(SAMPLE_REPORT, true);
 selectTab(initialView(), false);
-setStatus('Showing sample data. Nothing has been run yet.');
+setStatus('');
 updateRunAvailability();
 window.addEventListener('hashchange', () => {
   const wanted = initialView();
@@ -927,6 +971,14 @@ byId('run').addEventListener('click', () => {
   void runScenario();
 });
 
+document.getElementById('explore-example')?.addEventListener('click', () => {
+  resetExample('transfer');
+  byId('view-transfer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+});
+document.getElementById('reset-example')?.addEventListener('click', () => resetExample());
+document.getElementById('download-example')?.addEventListener('click', downloadExample);
+document.getElementById('export-report')?.addEventListener('click', exportBundle);
+
 byId('import').addEventListener('change',async event=>{
  const input=event.currentTarget;if(!(input instanceof HTMLInputElement))return;
  const file=input.files?.[0];if(!file)return;
@@ -935,10 +987,24 @@ byId('import').addEventListener('change',async event=>{
   if(file.size>2*1024*1024)throw Error('Evidence file exceeds 2 MB');
   const parsed:unknown=JSON.parse(await file.text());
   if(!isCurrentAction(generation))return;
-  const source=typeof parsed==='object'&&parsed!==null&&'bundle_format' in parsed&&parsed.bundle_format==='agsemo-console-evidence/1'
-   ? ('source_report' in parsed?parsed.source_report:('report' in parsed?parsed.report:parsed)):parsed;
-  const loaded=parseReportResponse(source);sourceReport=source;render(loaded.report,false,true);
-  setStatus('Imported file: unverified claims, run the offline verifier to check signatures and included results');
+  const isBundle=typeof parsed==='object'&&parsed!==null&&'bundle_format' in parsed&&parsed.bundle_format==='agsemo-console-evidence/1';
+  const source=isBundle?('source_report' in parsed?parsed.source_report:('report' in parsed?parsed.report:parsed)):parsed;
+  const loaded=parseReportResponse(source);
+  sourceReport=source;
+  const isSample=isBundle&&'is_sample_fixture' in parsed&&parsed.is_sample_fixture===true;
+  render(loaded.report,isSample,true);
+  const importName=document.getElementById('import-name');
+  if(importName)importName.textContent=`${file.name} · imported, unverified`;
+  setStatus(`Opened ${file.name} locally${isSample?' · invented example':''}`);
  }catch(error){if(isCurrentAction(generation))setStatus(error instanceof Error?error.message:'Import failed',true);}
  if(isCurrentAction(generation))input.value='';
 });
+
+const revision = document.querySelector<HTMLMetaElement>('meta[name="collective-revision"]')?.content;
+const release = document.querySelector<HTMLMetaElement>('meta[name="collective-release"]')?.content;
+if (revision && /^[0-9a-f]{40}$/.test(revision)) {
+  const link = h('a', undefined, `${release || 'Deployed build'} · ${revision.slice(0, 7)}`);
+  link.href = `https://github.com/agsemo/agsemo-collective/commit/${revision}`;
+  link.target = '_blank'; link.rel = 'noopener noreferrer';
+  byId('deployment-version').replaceChildren(link);
+}
