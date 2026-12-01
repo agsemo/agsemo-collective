@@ -1,10 +1,42 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>agsemo collective</title><link rel="stylesheet" href="/style.css"></head>
-<body><header><a href="/">agsemo / collective</a><span>PROCEDURE LAB</span></header><main>
-<section class="intro"><p class="eyebrow">VERIFIABLE AGENT MEMORY</p><h1>One procedure<br>Different data</h1><p class="lead">Run a procedure, verify its result, then transfer a signed capsule to another agent</p><div class="actions"><button id="run">Run transfer</button><button id="export" disabled>Export evidence</button></div><label>Inspect saved evidence <input id="import" type="file" accept="application/json,.json"></label><p id="status" role="status">Local synthetic demo · No payment attempted</p></section>
-<section aria-label="Run evidence"><div class="section-title"><h2>Execution evidence</h2><span id="run-id">Waiting for a run</span></div><div id="agents" class="agents"><article><h3>Agent A</h3><p>Verify the source procedure</p></article><article><h3>Agent B</h3><p>Reuse it with different records</p></article></div></section>
-<section><h2>Reuse gates</h2><div id="checks" class="checks"><p>Transfer, compatibility, unsafe operations and revocation are checked on each run</p></div></section>
-<section><h2>Evidence scope</h2><p id="origin">Curated procedure on synthetic data</p><div id="limitations"><p>No model baseline or measured learning benefit</p></div></section>
-<section><h2>Built-in scenario</h2><p>A and B are software roles operated by the same team</p><p>The procedure is authored in code, its transfer is executed and checked on synthetic data</p><p>Model discovery, measured learning benefit and a live Telegraph purchase remain unverified</p></section>
-<details><summary>Inspect capsule and outcomes</summary><pre id="raw">Run the scenario to inspect the evidence</pre></details>
-</main><script src="/app.js" type="module"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Collective operations console</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#panel">Skip to content</a>
+  <header class="top">
+    <div class="top-row">
+      <a class="brand" href="/">agsemo / collective <span>operations console</span></a>
+      <div class="top-actions">
+        <button id="run" type="button">Run scenario</button>
+        <label>Inspect saved evidence <input id="import" type="file" accept="application/json,.json"></label>
+      </div>
+    </div>
+    <ul id="labels" class="labels" aria-label="Provenance labels"></ul>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <nav aria-label="Console views">
+    <div id="tabs" class="tabs" role="tablist" aria-label="Console views"></div>
+  </nav>
+  <main id="panel" tabindex="-1">
+    <section id="view-timeline" class="view" role="tabpanel" aria-labelledby="tab-timeline" hidden></section>
+    <section id="view-capsules" class="view" role="tabpanel" aria-labelledby="tab-capsules" hidden></section>
+    <section id="view-transfer" class="view" role="tabpanel" aria-labelledby="tab-transfer" hidden></section>
+    <section id="view-budget" class="view" role="tabpanel" aria-labelledby="tab-budget" hidden></section>
+    <section id="view-queue" class="view" role="tabpanel" aria-labelledby="tab-queue" hidden></section>
+    <section id="view-operations" class="view" role="tabpanel" aria-labelledby="tab-operations" hidden></section>
+  </main>
+  <footer class="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">What this run does not show</h2>
+    <ul id="limitations"></ul>
+  </footer>
+  <noscript><p class="noscript">The console needs JavaScript to render the report.</p></noscript>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
