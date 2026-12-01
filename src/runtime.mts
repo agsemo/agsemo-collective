@@ -81,17 +81,63 @@ function checkExpression(expr:Json|undefined):void{
  if(object(expr.object))for(const key of Object.keys(expr.object))if(RESERVED_KEYS.includes(key))throw Error('Reserved object key');
  Object.values(expr).forEach(checkExpression);
 }
+function validateExpression(expr: Json, depth = 0): void {
+ if (depth > 32) throw Error('Expression nesting limit exceeded');
+ if (expr === null || typeof expr !== 'object' || Array.isArray(expr)) return;
+ const keys = Object.keys(expr);
+ if (keys.length !== 1) throw Error('Expression must have exactly one wrapper');
+ const [wrapper] = keys, value = expr[wrapper];
+ if (wrapper === 'literal') return;
+ if (wrapper === 'ref') {
+  if (!Array.isArray(value) || value.length === 0 || !['input','state','results'].includes(String(value[0])) || value.some(x => typeof x !== 'string' && typeof x !== 'number')) throw Error('ref path required');
+  return;
+ }
+ if (wrapper === 'object') {
+  if (!object(value)) throw Error('object expression must be an object');
+  for (const child of Object.values(value)) validateExpression(child, depth + 1);
+  return;
+ }
+ throw Error(`Unknown expression wrapper: ${wrapper}`);
+}
+function validatePredicate(predicate: Json, depth = 0): void {
+ if (depth > 32) throw Error('Invalid predicate depth');
+ if (!object(predicate)) return;
+ if (Object.keys(predicate).length !== 1) throw Error('Invalid predicate');
+ const [operator] = Object.keys(predicate), operand = predicate[operator];
+ if (operator === 'exists') { validateExpression(operand, depth + 1); return; }
+ if (operator === 'eq' || operator === 'neq') {
+  if (!Array.isArray(operand) || operand.length !== 2) throw Error('Comparison expects two operands');
+  operand.forEach(x => validateExpression(x, depth + 1)); return;
+ }
+ if (operator === 'all' || operator === 'any') {
+  if (!Array.isArray(operand)) throw Error(`${operator} expects an array`);
+  operand.forEach(x => validatePredicate(x, depth + 1)); return;
+ }
+ if (operator === 'range') {
+  if (!Array.isArray(operand) || operand.length !== 3) throw Error('range expects three operands');
+  operand.forEach(x => validateExpression(x, depth + 1)); return;
+ }
+ throw Error(`Unknown predicate: ${operator}`);
+}
 export function assertProcedure(input:unknown):asserts input is Procedure {
  assertJson(input);
  if(!object(input)||!Array.isArray(input.steps))throw Error('Procedure steps required');
- function check(steps:Json[],depth:number){if(depth>8||!steps.length)throw Error('Invalid/deep AST');for(const s of steps){if(!object(s)||typeof s.op!=='string'||!['set','call','append','repeat_until','assert','return'].includes(String(s.op)))throw Error('Unknown DSL operation');for(const field of [s.value,s.params,s.test,s.until])checkExpression(field);if(s.op==='repeat_until'){if(!Array.isArray(s.steps)||!Number.isSafeInteger(s.max_iterations)||Number(s.max_iterations)<1)throw Error('Bounded loop required');check(s.steps,depth+1);}}}
+ function check(steps:Json[],depth:number){if(depth>8||!steps.length)throw Error('Invalid/deep AST');for(const s of steps){if(!object(s)||typeof s.op!=='string'||!['set','call','append','repeat_until','assert','return'].includes(String(s.op)))throw Error('Unknown DSL operation');for(const field of [s.value,s.params,s.test,s.until])checkExpression(field);
+ if(['set','append'].includes(s.op)&&(typeof s.name!=='string'||!s.name))throw Error('State name required');
+ if(s.op==='call'&&(typeof s.save_as!=='string'||!s.save_as))throw Error('call.save_as required');
+ if(s.op==='append'&&s.max_items!==undefined&&(!Number.isSafeInteger(s.max_items)||Number(s.max_items)<1))throw Error('Positive append.max_items required');
+ if(['set','append','return'].includes(s.op)){if(!Object.hasOwn(s,'value'))throw Error('Step value required');validateExpression(s.value);}
+ if(s.op==='call'&&Object.hasOwn(s,'params'))validateExpression(s.params);
+ if(s.op==='assert'){if(!Object.hasOwn(s,'test'))throw Error('assert.test required');validatePredicate(s.test);}
+ if(s.op==='repeat_until'){if(!Object.hasOwn(s,'until'))throw Error('repeat_until.until required');validatePredicate(s.until);}
+ if(s.op==='repeat_until'){if(!Array.isArray(s.steps)||!Number.isSafeInteger(s.max_iterations)||Number(s.max_iterations)<1)throw Error('Bounded loop required');check(s.steps,depth+1);}}}
  check(input.steps,0);
 }
 function inspect(steps:Step[],registry:Registry,limits:Limits,depth=0):{calls:number;count:number}{
  if(depth>limits.maxDepth)throw Error('Invalid/deep AST');let calls=0,count=0;
  for(const [index,s]of steps.entries()){
   count++;
-  if(s.op==='call'){if(typeof s.operation_id!=='string'||!s.operation_id||!Object.hasOwn(registry,s.operation_id)||typeof registry[s.operation_id]!=='function')throw Error('Operation not allowlisted');if(!s.save_as)throw Error('call.save_as required');calls++;}
+  if(s.op==='call'){if(typeof s.operation_id!=='string'||!s.operation_id||!Object.hasOwn(registry,s.operation_id)||typeof registry[s.operation_id]!=='function')throw Error(`Operation not allowlisted: ${typeof s.operation_id==='string'?s.operation_id:'invalid operation id'}`);if(!s.save_as)throw Error('call.save_as required');calls++;}
   if(['set','append'].includes(s.op)&&!s.name)throw Error('State name required');
   if(s.op==='return'&&(depth!==0||index!==steps.length-1))throw Error('Return must be the final top-level step');
   if(s.op==='repeat_until'){const nested=inspect(s.steps!,registry,limits,depth+1);calls+=nested.calls*s.max_iterations!;count+=nested.count*s.max_iterations!;}
@@ -138,7 +184,7 @@ async function execute({capsule,input,registry,limits}:{capsule:unknown;input:Js
    }
    break;
   }
-  case 'append':{const target=state[s.name!],items=value(s.value,ctx);if(!Array.isArray(target)||!Array.isArray(items))throw Error('append requires arrays');if(target.length+items.length>Math.min(cap.maxItems,s.max_items??cap.maxItems))throw Error('Item budget exceeded');target.push(...structuredClone(items));break;}
+  case 'append':{const target=state[s.name!],items=value(s.value,ctx);if(!Array.isArray(target))throw Error('append requires arrays: target state array is not initialized');if(!Array.isArray(items))throw Error('append requires arrays: supplied value is not an array');if(target.length+items.length>Math.min(cap.maxItems,s.max_items??cap.maxItems))throw Error('Item budget exceeded');target.push(...structuredClone(items));break;}
   case 'repeat_until':{
    let done=false,iterations=0;
    for(let i=0;i<s.max_iterations!;i++){await run(s.steps!,here,i);iterations=i+1;if(evaluate(s.until,ctx)){done=true;break;}}

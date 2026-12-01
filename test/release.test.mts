@@ -138,7 +138,7 @@ test('refuses operations outside the public allowlist', () => {
   assert.ok(reasons.includes('operation_not_public:billing.export'));
   const nested: Procedure = {
     steps: [
-      { op: 'repeat_until', max_iterations: 2, until: { literal: true }, steps: [{ op: 'call', operation_id: 'db.dump', params: { literal: {} }, save_as: 'y' }] },
+      { op: 'repeat_until', max_iterations: 2, until: { eq: [true, true] }, steps: [{ op: 'call', operation_id: 'db.dump', params: { literal: {} }, save_as: 'y' }] },
       { op: 'return', value: { literal: 1 } },
     ],
   };

@@ -25,5 +25,20 @@ test('adds safe operation and target context to missing-reference and append fai
  const missing={steps:[{op:'call',operation_id:'x',save_as:'page',params:{object:{token:{ref:['state','secret']}}}},{op:'return',value:1}]};
  await assert.rejects(executeProcedure({capsule:missing,registry:{x:()=>1}}),e=>e instanceof Error&&/Missing/.test(e.message)&&/op=call save_as=page/.test(e.message)&&!/secret/.test(e.message));
  const append={steps:[{op:'set',name:'rows',value:{literal:'not-an-array'}},{op:'append',name:'rows',value:{literal:[]}}, {op:'return',value:1}]};
- await assert.rejects(executeProcedure({capsule:append}),/append requires arrays .*op=append name=rows/);
+ await assert.rejects(executeProcedure({capsule:append}),/append requires arrays: target state array is not initialized .*op=append name=rows/);
+});
+
+test('validates late predicates and reference syntax before calling any connector',async()=>{
+ let calls=0;
+ for(const tail of [
+  {op:'assert',test:{predicate:{eq:[1,1]}}},
+  {op:'assert',test:{eq:[1]}},
+  {op:'return',value:{ref:['state.buffer']}},
+  {op:'return',value:{literal:1,ref:['input','x']}}
+ ]) {
+  const steps:unknown[]=[{op:'call',operation_id:'x',save_as:'p'},tail];
+  if(tail.op!=='return')steps.push({op:'return',value:{literal:1}});
+  await assert.rejects(executeProcedure({capsule:{steps},registry:{x:()=>{calls++;return 1;}}}),/predicate|operands|ref path|wrapper/);
+ }
+ assert.equal(calls,0);
 });

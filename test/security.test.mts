@@ -171,7 +171,7 @@ test('append beyond max_items fails without truncation', async () => {
   assert.deepEqual(ok.result, [1, 2, 3]);
   // A larger max_items in the capsule cannot exceed the runner limit, and a negative one fails closed.
   await assert.rejects(executeProcedure({ capsule: { steps: [...fill, { op: 'append', name: 'rows', value: { literal: [3] }, max_items: 1000000 }, ret] }, limits: { maxItems: 2 } }), /Item budget/);
-  await assert.rejects(executeProcedure({ capsule: { steps: [...fill, { op: 'append', name: 'rows', value: { literal: [3] }, max_items: -1 }, ret] } }), /Item budget/);
+  await assert.rejects(executeProcedure({ capsule: { steps: [...fill, { op: 'append', name: 'rows', value: { literal: [3] }, max_items: -1 }, ret] } }), /Positive append.max_items required/);
   // Strings and non-arrays are not appendable.
   await assert.rejects(executeProcedure({ capsule: { steps: [{ op: 'set', name: 'rows', value: { literal: 'abc' } }, { op: 'append', name: 'rows', value: { literal: 'def' }, max_items: 10 }, ret] } }), /arrays/);
 });
@@ -433,7 +433,7 @@ test('prototype pollution through set, call.save_as, append and ref names has no
   // Reading a name that was never set must not walk the prototype chain.
   for (const name of names) await assert.rejects(executeProcedure({ capsule: { steps: [{ op: 'return', value: { ref: ['state', name] } }] } }), /Missing/, name);
   for (const path of [['input', '__proto__'], ['input', 'constructor', 'prototype'], ['__proto__'], ['results', 'constructor']]) {
-    await assert.rejects(executeProcedure({ capsule: { steps: [{ op: 'return', value: { ref: path } }] }, input: {} }), /Missing/, path.join('.'));
+    await assert.rejects(executeProcedure({ capsule: { steps: [{ op: 'return', value: { ref: path } }] }, input: {} }), /Missing|ref path required/, path.join('.'));
   }
   const input = JSON.parse('{"__proto__":{"polluted":"yes"},"a":1}') as Json;
   await executeProcedure({ capsule: { steps: [{ op: 'return', value: { ref: ['input', 'a'] } }] }, input });

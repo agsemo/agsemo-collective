@@ -118,6 +118,10 @@ node scripts/model-proposal.mts /tmp/collective-proposal
 
 The default model is `qwen2.5-coder:7b`, override it with `COLLECTIVE_LOCAL_MODEL`, the script does not download models
 
+Use a new output directory for each experiment, existing directories are rejected so prior evidence is not overwritten
+
+`COLLECTIVE_MODEL_THINKING=true` or `false` explicitly selects the model thinking mode when supported, omitting it keeps the model default, the choice is recorded in every request
+
 Up to three attempts receive author-runtime errors, each request, installed model digest, response and token count is retained, no transfer feedback enters the repair loop
 
 `COLLECTIVE_GENERATION_FORMAT=json` selects JSON-only generation instead of the default schema grammar, the chosen format is recorded in each request
