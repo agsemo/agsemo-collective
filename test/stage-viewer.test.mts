@@ -30,7 +30,7 @@ test('stages only the allowlisted browser files with viewer mode and content man
   const parent = await mkdtemp(join(tmpdir(), 'collective-stage-output-'));
   const out = join(parent, 'viewer-dist');
   try {
-    const manifest = await stageViewer(root, out, 'abc123');
+    const manifest = await stageViewer(root, out, 'abc123', 'v1.0.0-alpha.0');
     const names = (await readdir(out)).sort();
     assert.deepEqual(names, ['app.js', 'deployment.json', 'fixture.js', 'index.html', 'mode.js', 'report.js', 'style.css', 'social-preview.png'].sort());
     const html = await readFile(join(out, 'index.html'), 'utf8');
@@ -43,6 +43,10 @@ test('stages only the allowlisted browser files with viewer mode and content man
     assert.match(html, /name="referrer" content="no-referrer"/);
     assert.ok(html.indexOf('http-equiv="Content-Security-Policy"')<html.indexOf('rel="stylesheet"'));
     assert.equal(manifest.revision, 'abc123');
+    assert.equal(manifest.release_tag, 'v1.0.0-alpha.0');
+    assert.match(html, /name="collective-release" content="1.0.0-alpha.0"/);
+    assert.match(html, /name="collective-revision" content="abc123"/);
+    await assert.rejects(() => stageViewer(root, join(parent, 'bad-tag'), 'abc123', 'unsafe"tag'), /Invalid viewer release tag/);
     const deployment = JSON.parse(await readFile(join(out, 'deployment.json'), 'utf8'));
     for (const name of names.filter((name) => name !== 'deployment.json')) {
       const content = await readFile(join(out, name));

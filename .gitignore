@@ -10,3 +10,6 @@ evidence-bundle/
 .firebase/
 firebase-debug.log*
 firepit-log.txt
+
+# Short-lived GitHub OIDC credential files
+gha-creds-*.json

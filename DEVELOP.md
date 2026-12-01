@@ -1,0 +1,286 @@
+# Development and operations
+
+## Local checks
+
+Requires Node.js 24 or later
+
+```sh
+npm ci
+npm run check
+npm test
+npm start
+```
+
+`npm run check` runs TypeScript checks and builds the browser assets
+
+`npm test` builds first, then runs the unit and route tests
+
+`npm start` serves the local synthetic app on `127.0.0.1:3000` by default
+
+It runs `npm run build` first
+
+Set `HOST` or `PORT` only when needed
+
+`COLLECTIVE_MODE=viewer` changes the page mode only and does not authorize or disable server endpoints
+
+Keep the local server restricted to synthetic use
+
+## PostgreSQL integration tests
+
+Use a dedicated disposable PostgreSQL 17 database
+The test suite applies migrations and creates restricted application roles, so the connection must have administrative privileges
+Do not point it at a shared or valuable database
+
+Example local container, bound only to loopback:
+
+```sh
+docker run --name collective-dev-postgres \
+  -e POSTGRES_PASSWORD=dev-only \
+  -e POSTGRES_DB=collective_test \
+  -p 127.0.0.1:55432:5432 \
+  -d postgres:17
+```
+
+Choose a free local port if `55432` is already in use
+Run the tests with the administrative connection:
+
+```sh
+COLLECTIVE_TEST_DATABASE_URL=postgresql://postgres:dev-only@127.0.0.1:55432/collective_test npm run test:db
+```
+
+The integration tests create restricted roles, apply the migrations they need, and exercise tenant isolation, immutable records, durable tasks and scenario storage
+No paid API or model keys are used
+Remove the disposable container after the test run with `docker rm -f collective-dev-postgres`
+
+## Viewer build and local deployment
+
+The static viewer is a separate build from the local application server
+Build assets, then stage them into a new output directory:
+
+```sh
+npm run build
+node scripts/stage-viewer.mts viewer-dist
+```
+
+`viewer-dist` must not already exist
+
+The staging script writes only its fixed viewer files and a `deployment.json` manifest with the source revision and asset hashes
+
+To rebuild, remove only the generated `viewer-dist` directory, then run the commands again
+
+Do not use a broad cleanup command
+
+The hosted Firebase viewer serves this static bundle only
+It has no application backend, worker or database
+A manual Firebase CLI deployment, when needed, is:
+
+```sh
+npm run build
+node scripts/stage-viewer.mts viewer-dist
+firebase deploy --only hosting --project agsemo-collective --non-interactive
+```
+
+This targets the configured `agsemo-collective` Firebase project
+No billing is linked
+Confirm the active Firebase CLI account and project before deployment
+
+### Tagged GitHub Actions release
+
+The Firebase release workflow is at `.github/workflows/viewer-firebase.yml`
+The release tag format is `v1.0.0-alpha.N`, created from `main`
+The workflow rejects other tag formats and commits outside main, the deployment environment and cloud identity also restrict releases to this tag family
+The workflow tests and stages the viewer, then deploys Firebase Hosting only using GitHub Actions OIDC
+Configure these repository variables:
+
+- `FIREBASE_PROJECT_ID`
+- `FIREBASE_WORKLOAD_IDENTITY_PROVIDER`
+- `FIREBASE_SERVICE_ACCOUNT`
+
+Current OIDC configuration uses provider `projects/902105900615/locations/global/workloadIdentityPools/github-actions/providers/github` and service account `github-viewer-deploy@agsemo-collective.iam.gserviceaccount.com`
+The deploy account has Firebase Hosting administration access; billing is not enabled for the project
+
+The workflow uses OIDC and does not use service-account key files
+To release after the tagged commit is on `main`, fetch the current branch and create a new annotated tag:
+
+```sh
+git switch main
+git pull --ff-only origin main
+git tag -a v1.0.0-alpha.0 -m "Deploy evidence viewer 1.0.0-alpha.0"
+git push origin v1.0.0-alpha.0
+```
+
+Start at 1.0.0-alpha.0 and increment N by one for each release
+Before a later release, update package.json and package-lock.json with `npm version 1.0.0-alpha.1 --no-git-tag-version`, commit and push that change, then tag the same version
+The workflow rejects a tag whose version differs from package.json
+GitHub Actions tests and deploys only the viewer when the release tag is pushed
+GitHub Pages has a separate, optional manual workflow at `.github/workflows/viewer-pages.yml`; it is not part of Firebase releases
+
+To roll back, restore the desired viewer changes on main, increment the alpha version, commit and push, then create the matching new tag
+Do not tag an old package version with a new release number, the workflow rejects that mismatch
+Keep release tags immutable
+Check the completed run in [GitHub Actions](https://github.com/agsemo/agsemo-collective/actions/workflows/viewer-firebase.yml)
+
+The deploy job checks the published manifest revision and every asset hash
+The page footer links to GitHub and shows the release version plus commit SHA from the built page
+Open [deployment.json](https://agsemo-collective.web.app/deployment.json) for the full source revision and release tag
+
+## PostgreSQL-backed app operations
+
+The local demo uses ephemeral in-memory storage unless `DATABASE_URL` is set
+For persistence, use PostgreSQL and a restricted application role, never a superuser or `BYPASSRLS` role
+Apply all SQL migrations in filename order with an administrative connection and grant the application role only the required table access
+Set `DATABASE_URL` to the restricted role's connection string
+
+For durable task operations, configure a private `AUTH_CONFIG_PATH` JSON file outside the repository
+It contains an array of credentials with `token`, `expiresAt`, and `principal` fields; each principal has `tenant`, `collective`, `agent`, and scopes such as `tasks:read` or `tasks:write`
+Tokens must contain at least 24 characters
+Start the task worker separately with the same restricted database role and server-owned credential file:
+
+```sh
+DATABASE_URL=postgresql://APP_USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+AUTH_CONFIG_PATH=/secure/operator/auth.json \
+node scripts/task-worker.mts
+```
+
+`TASK_WORKER_POLL_MS`, `TASK_WORKER_LEASE_SECONDS`, and `TASK_WORKER_MAX_ATTEMPTS` tune polling and recovery
+
+Durable leases prevent an expired worker from publishing a result, but do not provide exactly-once external side effects or authorize payment retries
+
+Without `DATABASE_URL`, task operations are ephemeral
+
+The outbox worker needs `DATABASE_URL`, `MEMORY_TENANT`, and migration `006_outbox_inbox.sql`; it writes deduplicated notifications to the durable inbox
+Start it separately:
+
+```sh
+DATABASE_URL=postgresql://APP_USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+MEMORY_TENANT=tenant-a node scripts/outbox-worker.mts
+```
+
+`OUTBOX_POLL_MS` defaults to 1000 and accepts 50 through 60000
+
+`OUTBOX_BATCH_SIZE` defaults to 20 and accepts 1 through 100
+
+Read notifications for an operator-selected collective with:
+
+```sh
+DATABASE_URL=postgresql://APP_USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+MEMORY_TENANT=tenant-a MEMORY_COLLECTIVE=inventory-team \
+node scripts/read-notifications.mts
+```
+
+This is a durable notification feed
+Consumers must read it and apply their own invalidation policy; it does not prove connected clients acted or cancel already-running work
+Invalid events remain pending and retry
+No dead-letter policy or external delivery is implemented
+
+The local `/api/scenario` route stays ephemeral
+For durable completed scenario reports, set `SCENARIO_DATABASE_URL`, `MEMORY_TENANT`, and `MEMORY_COLLECTIVE` together when exporting
+The exporter persists the completed run and report atomically after applying the SQL migrations and granting the restricted application role access:
+
+```sh
+SCENARIO_DATABASE_URL=postgresql://APP_USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+MEMORY_TENANT=tenant-a MEMORY_COLLECTIVE=inventory-team \
+node scripts/export-scenario.mts /tmp/collective-evidence
+```
+
+The output directory must be new
+A revision conflict or failed final report insert rolls back the database transaction
+To read a stored report, use the same scope and database:
+
+```sh
+SCENARIO_DATABASE_URL=postgresql://APP_USER:PASSWORD@127.0.0.1:PORT/DATABASE \
+MEMORY_TENANT=tenant-a MEMORY_COLLECTIVE=inventory-team \
+node scripts/read-scenario.mts RUN_ID
+```
+
+For operator-configured memory search, keep the trusted Ed25519 public-key allowlist outside the repository and set `TRUST_CONFIG_PATH`, `MEMORY_TENANT`, and `MEMORY_COLLECTIVE`
+Keys embedded in reports are not automatically trusted
+See the [memory search script](scripts/search-memory.mts) and [example provider configuration](provider/README.md)
+
+## Evidence and experiments
+
+All output paths must be new
+Prefer `/tmp` or another directory outside the clone for reports and journals
+Commands that write signed reports, benchmark runs, model proposals or transfer suites reject existing output files rather than overwrite them
+
+Run the scripted synthetic scenario and export its full report and evidence bundle:
+
+```sh
+node scripts/export-scenario.mts /tmp/collective-evidence
+```
+
+Verify a separately generated signed A/B transfer report offline:
+
+```sh
+node scripts/evaluate-proposal.mts examples/model-procedure.json /tmp/collective-signed-evaluation
+node scripts/verify-evidence.mts /tmp/collective-signed-evaluation/transfer.json
+```
+
+`scripts/verify-evidence.mts` accepts the A/B evidence report written by `scripts/evaluate-proposal.mts` or the console's `agsemo-console-evidence/1` bundle
+
+It checks capsule and checker signatures, then compares the included A/B outputs with synthetic inputs
+
+It does not verify the full report written by `scripts/export-scenario.mts`
+
+Embedded keys establish internal consistency only; use an independently configured trusted key registry to establish identity
+
+These checks do not prove a live purchase, settlement, benchmark benefit or successful runtime rejection gates
+
+Evaluate a frozen supplied procedure in a new output directory, then verify its A/B transfer report:
+
+```sh
+node scripts/evaluate-proposal.mts examples/model-procedure.json /tmp/supplied-evaluation
+node scripts/verify-evidence.mts /tmp/supplied-evaluation/transfer.json
+node scripts/transfer-suite.mts examples/model-procedure.json /tmp/supplied-transfer.json
+```
+
+The evaluator records the original procedure bytes and digest, runs an author check, then performs an A-to-B transfer with synthetic changed data
+The transfer suite checks 30 deterministic cases from the public generator
+These commands do not call a model or purchase an API response
+Their output records unknown generation cost and no payment
+One sample passed its author check, signed transfer and all 30 cases; the empty-result negative control passed none
+This is one supplied procedure, not a model benchmark, secret holdout or independent operator test
+
+Run a small paired recipient pilot with an already installed Ollama model, without a model download or paid request:
+
+```sh
+COLLECTIVE_LOCAL_MODEL=qwen2.5-coder:7b node scripts/model-pair.mts /tmp/recipient-pilot 3
+```
+
+Three pairs allow up to six generation requests
+Both arms use the same installed model, contract, budgets and runtime limits; the only prompt difference is the frozen verified procedure supplied to one arm
+The report measures one public cursor-pagination fixture family
+It is not the scripted multi-family benchmark or a complete model evaluation
+Generation cost remains unknown
+
+Run the deterministic benchmark:
+
+```sh
+node scripts/benchmark.mts
+```
+
+The benchmark uses scripted solvers and synthetic tasks
+It is not a model comparison
+A local Ollama proposal experiment uses an already installed model and does not download one:
+
+```sh
+node scripts/model-proposal.mts /tmp/collective-proposal
+```
+
+Set `COLLECTIVE_LOCAL_MODEL` to select an installed model
+A successful local run does not satisfy the live purchase gate or establish a paired model benchmark result
+Model costs remain unknown
+
+Live proposal and autonomous acquisition commands can make paid requests
+Read the script usage and review all budgets before using them
+They require operator-provided `TELEGRAPH_API_KEY`, an explicit spend confirmation for autonomous acquisition, and a durable journal outside the repository
+No paid API keys are needed for checks, scenario exports, or offline verification
+Live purchase contribution to task completion has not been verified
+
+## Optional GitHub Pages viewer
+
+The [Pages workflow](.github/workflows/viewer-pages.yml) runs only when manually started from `main`
+Select GitHub Actions as the repository publishing source
+It builds and stages the static viewer only
+Pages does not inherit Firebase's HTTP response headers; the staged HTML still includes its browser policy and no-referrer metadata
+This optional deployment is separate from the Firebase release workflow
