@@ -21,7 +21,7 @@ The console opens on a labelled synthetic sample, Run scenario replaces it with 
 
 ## Evidence export and static viewer
 
-[Open the hosted evidence viewer](https://agsemo.github.io/agsemo-collective/), it displays labelled sample data and inspects local reports without running agents or uploading the selected file
+[Open the hosted evidence viewer](https://agsemo-collective.web.app/), it displays labelled sample data and inspects local reports without running agents or uploading the selected file
 
 ```sh
 node scripts/export-scenario.mts evidence-bundle
@@ -35,7 +35,11 @@ The evidence bundle contains a freshly executed scripted scenario, a fixed datas
 
 Serve `viewer-dist` at the root of a static site or under a directory path, its Run button is disabled and local evidence imports remain in the browser, missing or unknown deployment modes also disable execution
 
-`firebase.json` provides static hosting headers and publishes only `viewer-dist`, select a separate project explicitly when deploying, no hosting resources are created by the staging command
+`firebase.json` provides static hosting headers and publishes only `viewer-dist`, the hosted viewer uses the dedicated `agsemo-collective` project without linked billing
+
+After staging a fresh build, deploy with `firebase deploy --only hosting --project agsemo-collective --non-interactive`, no backend, worker or database is published by this command
+
+The [GitHub Pages viewer](https://agsemo.github.io/agsemo-collective/) remains an alternate deployment, each site records its own source revision in `deployment.json`
 
 For GitHub Pages, select GitHub Actions as the repository publishing source and manually run [Deploy evidence viewer](.github/workflows/viewer-pages.yml) from `main`, the workflow follows the [GitHub Pages workflow contract](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), builds only the staged viewer and does not run on push
 

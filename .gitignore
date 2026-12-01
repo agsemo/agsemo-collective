@@ -5,3 +5,8 @@ dist/
 !.env.example
 viewer-dist/
 evidence-bundle/
+
+# Local Firebase CLI state and diagnostics
+.firebase/
+firebase-debug.log*
+firepit-log.txt
