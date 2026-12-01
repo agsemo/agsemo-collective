@@ -23,16 +23,44 @@ export function evaluate(expr,ctx={}){
  if('range'in expr){const [v,min,max]=expr.range.map(x=>value(x,ctx));return typeof v==='number'&&v>=min&&v<=max;}
  throw Error('Unknown predicate');
 }
-function inspect(steps,depth=0){if(depth>8||!Array.isArray(steps))throw Error('Invalid/deep AST');let calls=0,count=0;for(const s of steps){count++;if(!s||typeof s!=='object'||!['set','call','append','repeat_until','assert','return'].includes(s.op))throw Error('Unknown DSL operation');if(s.op==='call')calls++;if(s.op==='repeat_until'){if(!Number.isInteger(s.max_iterations)||s.max_iterations<1)throw Error('repeat_until requires bounded max_iterations');const x=inspect(s.steps,depth+1);calls+=x.calls*s.max_iterations;count+=x.count*s.max_iterations;}if(s.op==='assert'){} }return {calls,count};}
+function inspect(steps,registry,cap,depth=0){
+ if(depth>cap.maxDepth||!Array.isArray(steps)||!steps.length)throw Error('Invalid/deep AST');
+ let calls=0,count=0;
+ for(const [index,s] of steps.entries()){
+  count++;
+  if(!s||typeof s!=='object'||!['set','call','append','repeat_until','assert','return'].includes(s.op))throw Error('Unknown DSL operation');
+  if(s.op==='call'){
+   if(typeof s.operation_id!=='string'||!Object.hasOwn(registry,s.operation_id)||typeof registry[s.operation_id]!=='function')throw Error('Operation not allowlisted');
+   if(typeof s.save_as!=='string'||!s.save_as)throw Error('call.save_as required');
+   calls++;
+  }
+  if(['set','append'].includes(s.op)&&(typeof s.name!=='string'||!s.name))throw Error('State name required');
+  if(s.op==='return'&&(depth!==0||index!==steps.length-1))throw Error('Return must be the final top-level step');
+  if(s.op==='repeat_until'){
+   if(!Number.isSafeInteger(s.max_iterations)||s.max_iterations<1)throw Error('repeat_until requires bounded max_iterations');
+   const x=inspect(s.steps,registry,cap,depth+1);calls+=x.calls*s.max_iterations;count+=x.count*s.max_iterations;
+  }
+  if(!Number.isSafeInteger(calls)||!Number.isSafeInteger(count))throw Error('Static budget overflow');
+ }
+ return {calls,count};
+}
+function validateData(v,cap,depth=0){
+ if(depth>32)throw Error('Data nesting limit exceeded');
+ if(v===null||typeof v==='string'||typeof v==='boolean')return;
+ if(typeof v==='number'&&Number.isFinite(v))return;
+ if(typeof v!=='object')throw Error('Missing or non-JSON data');
+ if(Array.isArray(v)&&v.length>cap.maxItems)throw Error('Connector output item budget exceeded');
+ for(const x of Object.values(v))validateData(x,cap,depth+1);
+}
 /** Run the allowlisted data DSL. Operations: set/call/append/repeat_until/assert/return. */
 export async function executeProcedure({capsule,input={},registry={},limits={}}={}){
  const cap={maxToolCalls:1000,maxSteps:1000,maxItems:1000,maxBytes:1_048_576,maxDepth:8,...limits};
  for(const limit of Object.values(cap))if(!Number.isSafeInteger(limit)||limit<1)throw new RangeError('Limits must be positive finite integers');
  const size=Buffer.byteLength(JSON.stringify(capsule));if(size>cap.maxBytes)throw new RangeError('Capsule too large');
- const plan=inspect(capsule?.steps);if(plan.calls>cap.maxToolCalls)throw new RangeError('Static tool-call budget exceeded');if(plan.count>cap.maxSteps)throw new RangeError('Static step budget exceeded');
+ const plan=inspect(capsule?.steps,registry,cap);if(plan.calls>cap.maxToolCalls)throw new RangeError('Static tool-call budget exceeded');if(plan.count>cap.maxSteps)throw new RangeError('Static step budget exceeded');
  input=structuredClone(input);const state=Object.create(null),results=Object.create(null),trace={calls:0,steps:0};let returned;
  const ctx=()=>({input,state,results});
- async function run(steps){for(const s of steps){if(++trace.steps>cap.maxSteps)throw new RangeError('Step budget exceeded');switch(s.op){case'set':{const v=value(s.value,ctx());if(v===MISSING)throw Error('Missing set value');state[s.name]=structuredClone(v);break;}case'call':{if(typeof s.operation_id!=='string'||!Object.hasOwn(registry,s.operation_id))throw Error('Operation not allowlisted');if(!s.save_as)throw Error('call.save_as required');const params=value(s.params??{literal:{}},ctx());if(params===MISSING)throw Error('Missing call params');trace.calls++;const output=await registry[s.operation_id](params);if(Buffer.byteLength(JSON.stringify(output))>cap.maxBytes)throw new RangeError('Connector output byte budget exceeded');if(Array.isArray(output)&&output.length>cap.maxItems)throw new RangeError('Connector output item budget exceeded');results[s.save_as]=structuredClone(output);break;}case'append':{const target=resolve(['state',s.name],ctx()),items=value(s.value,ctx());if(!Array.isArray(target)||!Array.isArray(items))throw TypeError('append requires arrays');if(target.length+items.length>Math.min(cap.maxItems,s.max_items??cap.maxItems))throw RangeError('Item budget exceeded');target.push(...structuredClone(items));break;}case'repeat_until':{let done=false;for(let i=0;i<s.max_iterations;i++){await run(s.steps);if(evaluate(s.until,ctx())){done=true;break;}}if(!done)throw Error('repeat_until exhausted');break;}case'assert':if(!evaluate(s.test,ctx()))throw Error(s.message??'Assertion failed');break;case'return':returned=value(s.value,ctx());if(returned===MISSING)throw Error('Missing return value');break;}}}
+ async function run(steps){for(const s of steps){if(++trace.steps>cap.maxSteps)throw new RangeError('Step budget exceeded');switch(s.op){case'set':{const v=value(s.value,ctx());if(v===MISSING)throw Error('Missing set value');state[s.name]=structuredClone(v);break;}case'call':{if(typeof s.operation_id!=='string'||!Object.hasOwn(registry,s.operation_id))throw Error('Operation not allowlisted');if(!s.save_as)throw Error('call.save_as required');const params=value(s.params??{literal:{}},ctx());validateData(params,cap);if(trace.calls>=cap.maxToolCalls)throw Error('Tool-call budget exceeded');trace.calls++;const output=await registry[s.operation_id](params);validateData(output,cap);if(Buffer.byteLength(JSON.stringify(output))>cap.maxBytes)throw new RangeError('Connector output byte budget exceeded');if(Array.isArray(output)&&output.length>cap.maxItems)throw new RangeError('Connector output item budget exceeded');results[s.save_as]=structuredClone(output);break;}case'append':{const target=resolve(['state',s.name],ctx()),items=value(s.value,ctx());if(!Array.isArray(target)||!Array.isArray(items))throw TypeError('append requires arrays');if(target.length+items.length>Math.min(cap.maxItems,s.max_items??cap.maxItems))throw RangeError('Item budget exceeded');target.push(...structuredClone(items));break;}case'repeat_until':{let done=false;for(let i=0;i<s.max_iterations;i++){await run(s.steps);if(evaluate(s.until,ctx())){done=true;break;}}if(!done)throw Error('repeat_until exhausted');break;}case'assert':if(!evaluate(s.test,ctx()))throw Error(s.message??'Assertion failed');break;case'return':returned=value(s.value,ctx());if(returned===MISSING)throw Error('Missing return value');break;}}}
  await run(capsule.steps);if(returned===undefined)throw Error('Procedure did not return');return {result:returned,trace};
 }
 export function inventoryProcedure(maxPages=50) {

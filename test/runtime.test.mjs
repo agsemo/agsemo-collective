@@ -10,3 +10,12 @@ test('rejects invalid limits and oversized connector output',async()=>{
  await assert.rejects(executeProcedure({capsule,registry:{x:()=>Array(100).fill('large')},limits:{maxItems:2}}),/item budget/);
  await assert.rejects(executeProcedure({capsule,registry:{x:()=>({data:'x'.repeat(2000)})},limits:{maxBytes:1000}}),/byte budget/);
 });
+test('validates every operation before the first connector call',async()=>{
+ let calls=0;
+ await assert.rejects(executeProcedure({capsule:{steps:[{op:'call',operation_id:'safe',save_as:'p'},{op:'call',operation_id:'shell',save_as:'q'},{op:'return',value:1}]},registry:{safe:()=>{calls++;return 1;}}}),/allowlisted/);
+ assert.equal(calls,0);
+});
+test('rejects nested missing params and nonterminal returns',async()=>{
+ await assert.rejects(executeProcedure({capsule:{steps:[{op:'call',operation_id:'x',save_as:'p',params:{object:{cursor:{ref:['state','absent']}}}},{op:'return',value:1}]},registry:{x:()=>1}}),/Missing/);
+ await assert.rejects(executeProcedure({capsule:{steps:[{op:'return',value:1},{op:'set',name:'x',value:2}]}}),/final/);
+});
