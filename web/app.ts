@@ -788,14 +788,24 @@ function setTabCount(key: ViewKey, label: string): void {
 
 /* ---------- State, loading and export ---------- */
 
-function stagedScenario(): { report: ConsoleReport; source: unknown } | null {
+function stagedScenario(): { report: ConsoleReport; source: unknown; purchaseEvidence: unknown; sourceHashes: { run_sha256: string; purchase_sha256: string } | null } | null {
   const element = document.getElementById('recorded-scenario-report');
   if (!element) return null;
-  const source: unknown = JSON.parse(element.textContent ?? '');
-  return { report: parseConsoleReport(source), source };
+  const parsed: unknown = JSON.parse(element.textContent ?? '');
+  if (!parsed || typeof parsed !== 'object' || !('source_report' in parsed)) throw new Error('Invalid staged evidence bundle');
+  const source: unknown = parsed.source_report;
+  const report = isAutonomousReport(source) ? adaptAutonomousReport(source) : parseConsoleReport(source);
+  const rawHashes = 'source_hashes' in parsed ? parsed.source_hashes : null;
+  const sourceHashes = rawHashes && typeof rawHashes === 'object' && 'run_sha256' in rawHashes && 'purchase_sha256' in rawHashes
+    && typeof rawHashes.run_sha256 === 'string' && typeof rawHashes.purchase_sha256 === 'string'
+    ? { run_sha256: rawHashes.run_sha256, purchase_sha256: rawHashes.purchase_sha256 }
+    : null;
+  return { report, source, purchaseEvidence: 'purchase_evidence' in parsed ? parsed.purchase_evidence : null, sourceHashes };
 }
 
 const staged = stagedScenario();
+let currentPurchaseEvidence: unknown = staged?.purchaseEvidence ?? null;
+let currentSourceHashes: { run_sha256: string; purchase_sha256: string } | null = staged?.sourceHashes ?? null;
 let current: ConsoleReport = staged?.report ?? SAMPLE_REPORT;
 let currentIsSample = staged === null;
 let currentIsImported = false;
@@ -834,13 +844,23 @@ function render(report: ConsoleReport, isSample: boolean, imported=false): void 
   renderLabels(report);
   renderBanner(report, isSample, imported);
   const origin = document.getElementById('report-source');
-  if (origin) origin.textContent = imported ? (isSample ? 'Imported example · unverified' : 'Imported file · unverified') : isSample ? 'Example report' : staged ? 'Recorded synthetic scenario' : 'Current scenario report';
+  if (origin) origin.textContent = imported ? (isSample ? 'Imported example · unverified' : 'Imported file · unverified') : isSample ? 'Example report' : staged ? 'Recorded synthetic task execution' : 'Current scenario report';
   const importName = document.getElementById('import-name');
   if (importName && !imported) importName.textContent = '';
   const reset = document.getElementById('reset-example');
   if (reset) reset.hidden = isSample && !imported;
   const resetRecorded = document.getElementById('reset-recorded');
   if (resetRecorded) resetRecorded.hidden = staged === null || (!imported && report === staged.report);
+  const purchaseButton = document.getElementById('download-purchase-record') as HTMLButtonElement | null;
+  if (purchaseButton) purchaseButton.hidden = !currentPurchaseEvidence || imported;
+  const sourceHashes = document.getElementById('recorded-source-hashes');
+  if (sourceHashes) {
+    sourceHashes.hidden = !currentSourceHashes || imported || report !== staged?.report;
+    if (currentSourceHashes) {
+      sourceHashes.style.overflowWrap = 'anywhere';
+      sourceHashes.textContent = `Run file SHA-256: ${currentSourceHashes.run_sha256} · purchase export SHA-256: ${currentSourceHashes.purchase_sha256}`;
+    }
+  }
   renderTimeline(byId('view-timeline'), report);
   renderCapsules(byId('view-capsules'), report);
   renderTransfer(byId('view-transfer'), report);
@@ -921,6 +941,8 @@ function exportBundle(): void {
     is_sample_fixture: currentIsSample,
     is_imported_report: currentIsImported,
     source_report: sourceReport,
+    ...(currentPurchaseEvidence ? { purchase_evidence: currentPurchaseEvidence } : {}),
+    ...(currentSourceHashes ? { source_hashes: currentSourceHashes } : {}),
     labels: current.labels,
     limitations: current.limitations,
     report: current,
@@ -934,6 +956,18 @@ function exportBundle(): void {
   link.remove();
   URL.revokeObjectURL(url);
   setStatus(`Evidence bundle for ${current.run_id} downloaded${currentIsSample ? ' (sample data, not a real run)' : ''}.`);
+}
+
+function downloadPurchaseRecord(): void {
+  if (!currentPurchaseEvidence || currentIsImported) return;
+  const operation = typeof currentPurchaseEvidence === 'object' && currentPurchaseEvidence !== null && 'operation_id' in currentPurchaseEvidence
+    && typeof currentPurchaseEvidence.operation_id === 'string' ? currentPurchaseEvidence.operation_id : 'recorded';
+  const url = URL.createObjectURL(new Blob([JSON.stringify(currentPurchaseEvidence, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `telegraph-purchase-${operation}.json`;
+  document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  setStatus(`Downloaded the recorded purchase export for ${operation}; provider cost and settlement remain unverified`);
 }
 
 function downloadExample(): void {
@@ -962,6 +996,8 @@ function downloadExample(): void {
 function resetExample(view: ViewKey = 'timeline'): void {
   beginAction();
   sourceReport = SAMPLE_REPORT;
+  currentPurchaseEvidence = null;
+  currentSourceHashes = null;
   render(SAMPLE_REPORT, true);
   selectTab(view, false);
   setStatus('Showing invented example data, no run was executed');
@@ -971,9 +1007,11 @@ function resetRecorded(): void {
   if (!staged) return;
   beginAction();
   sourceReport = staged.source;
+  currentPurchaseEvidence = staged.purchaseEvidence;
+  currentSourceHashes = staged.sourceHashes;
   render(staged.report, false);
   selectTab('timeline', false);
-  setStatus('Showing a recorded synthetic run generated locally for this viewer. No network request is made.');
+  setStatus('Showing a recorded synthetic task execution using a procedure from a testnet purchase with an operator-supplied network label. Cost is unknown, settlement is unverified, and this viewer makes no current network request.');
 }
 
 function initialView(): ViewKey {
@@ -984,7 +1022,7 @@ function initialView(): ViewKey {
 buildTabs();
 render(current, currentIsSample);
 selectTab(initialView(), false);
-setStatus(staged ? 'Showing a recorded synthetic run generated locally for this viewer. No network request is made.' : '');
+setStatus(staged ? 'Showing a recorded synthetic task execution using a procedure from a testnet purchase with an operator-supplied network label. Cost is unknown, settlement is unverified, and this viewer makes no current network request.' : '');
 updateRunAvailability();
 window.addEventListener('hashchange', () => {
   const wanted = initialView();
@@ -1002,6 +1040,7 @@ document.getElementById('reset-example')?.addEventListener('click', () => resetE
 document.getElementById('reset-recorded')?.addEventListener('click', resetRecorded);
 document.getElementById('download-example')?.addEventListener('click', downloadExample);
 document.getElementById('export-report')?.addEventListener('click', exportBundle);
+document.getElementById('download-purchase-record')?.addEventListener('click', downloadPurchaseRecord);
 
 byId('import').addEventListener('change',async event=>{
  const input=event.currentTarget;if(!(input instanceof HTMLInputElement))return;
@@ -1014,6 +1053,7 @@ byId('import').addEventListener('change',async event=>{
   if(typeof parsed==='object'&&parsed!==null&&'bundle_format' in parsed&&parsed.bundle_format==='agsemo-autonomous-evidence/1'){
    const autonomous=parseAutonomousBundle(parsed);
    sourceReport=autonomous.source;
+   currentPurchaseEvidence=null;currentSourceHashes=null;
    render(autonomous.report,false,true);
    const importName=document.getElementById('import-name');
    if(importName)importName.textContent=`${file.name} · imported, unverified`;
@@ -1025,6 +1065,9 @@ byId('import').addEventListener('change',async event=>{
   const source=isBundle?('source_report' in parsed?parsed.source_report:('report' in parsed?parsed.report:parsed)):parsed;
   const loaded=parseReportResponse(source);
   sourceReport=source;
+  currentPurchaseEvidence=isBundle&&'purchase_evidence' in parsed?parsed.purchase_evidence:null;
+  currentSourceHashes=isBundle&&'source_hashes' in parsed&&parsed.source_hashes&&typeof parsed.source_hashes==='object'&&'run_sha256' in parsed.source_hashes&&'purchase_sha256' in parsed.source_hashes&&typeof parsed.source_hashes.run_sha256==='string'&&typeof parsed.source_hashes.purchase_sha256==='string'
+    ?{run_sha256:parsed.source_hashes.run_sha256,purchase_sha256:parsed.source_hashes.purchase_sha256}:null;
   const isSample=isBundle&&'is_sample_fixture' in parsed&&parsed.is_sample_fixture===true;
   render(loaded.report,isSample,true);
   const importName=document.getElementById('import-name');

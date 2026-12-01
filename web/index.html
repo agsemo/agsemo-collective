@@ -41,7 +41,7 @@
       </div>
       <p id="run-help" class="helper" hidden>Runs a synthetic A → B → C scenario with built-in procedures, no API key or payment needed</p>
       <p class="helper" id="import-help">Have a report? Open a JSON file, up to 2 MB, it stays on your device</p>
-      <p class="helper" id="mode-notice">This viewer shows a recorded synthetic run locally and makes no network requests</p>
+      <p class="helper" id="mode-notice">This viewer displays recorded synthetic task execution evidence locally and makes no current network request. The purchase network is operator-labelled testnet; cost is unknown and settlement is unverified</p>
       <button id="download-example" class="text-button" type="button">Download invented example JSON</button>
     </div>
     <div class="procedure-preview" aria-label="How procedure checks work">
@@ -55,7 +55,8 @@
     </div>
   </section>
   <section class="report-context" aria-label="Current report">
-    <div class="report-heading"><div><strong id="report-source">Example report</strong><span id="import-name" class="muted"></span></div><div><button id="reset-example" class="text-button" type="button" hidden>Show invented example</button><button id="reset-recorded" class="text-button" type="button" hidden>Back to recorded run</button></div></div>
+    <div class="report-heading"><div><strong id="report-source">Example report</strong><span id="import-name" class="muted"></span></div><div><button id="reset-example" class="text-button" type="button" hidden>Show invented example</button><button id="reset-recorded" class="text-button" type="button" hidden>Back to recorded run</button><button id="download-purchase-record" class="text-button" type="button" hidden>Download purchase record</button></div></div>
+    <p id="recorded-source-hashes" class="helper" hidden></p>
     <ul id="labels" class="labels" aria-label="Report provenance"></ul>
     <div id="banner" class="banner" hidden></div>
     <p id="status" class="status" role="status" aria-live="polite"></p>

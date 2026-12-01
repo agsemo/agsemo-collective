@@ -2,19 +2,22 @@
 
 See how a procedure moves between agents, how it is checked, and why an incompatible procedure is refused
 
-**[Open the evidence viewer](https://agsemo-collective.web.app/)**
+[Open the evidence viewer](https://agsemo-collective.web.app/)
 
 ## Explore the viewer
 
-1. Select **Explore example** to inspect a labelled synthetic report
-2. Select **Download example JSON**, then **Import report** to try the local file flow
-3. Use **Export report** to save the report currently shown
+1. Inspect the recorded testnet purchase and its synthetic task results
+2. Select **Explore example** for separate invented teaching data
+3. Use **Download invented example JSON** and **Import report** to try the local file flow
+4. Use **Export report** to retain the original source, or **Back to recorded run** to return
 
-Imported files stay in your browser
+Imported files stay in your browser and are labelled unverified
 
-The example uses invented data and makes no purchase
+The recorded procedure was checked on two datasets, returning 7/7 and 15/15 expected records
+The [purchase export](examples/telegraph-purchase.json) retains the original answer and hashes, the [execution report](examples/telegraph-purchased-run.json) retains its verification and transfer
 
-The hosted viewer only opens and exports reports
+The successful request's cost is unknown and settlement is unverified
+The hosted viewer makes no new purchase and does not execute agents
 
 ## Run locally
 
@@ -49,7 +52,9 @@ The demo uses synthetic inventory data and roles operated by one team
 
 The local scenario does not make a purchase
 
-Live paid requests and their contribution to task completion remain unverified
+One operator-recorded testnet answer passed local signature checks and synthetic transfer without manual repair
+
+Embedded verification keys do not establish independent identity, and the recorded result does not establish model generalization, novel capability or monetary savings
 
 Model generation costs, hosted service costs and total cost comparisons are unknown
 

@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { stageViewer } from '../scripts/stage-viewer.mts';
+import { readReviewedPurchase, stageViewer, validateRecordedPurchase } from '../scripts/stage-viewer.mts';
 import { runScenario } from '../src/scenario.mts';
 
 const inputs = [
@@ -50,7 +50,7 @@ test('stages only the allowlisted browser files with viewer mode and content man
     assert.match(html, /name="collective-revision" content="abc123"/);
     const embedded = html.match(/<script type="application\/json" id="recorded-scenario-report">([\s\S]*?)<\/script>/);
     assert.ok(embedded, 'recorded scenario is embedded as inert JSON');
-    assert.deepEqual(JSON.parse(embedded[1]), JSON.parse(JSON.stringify(recorded)));
+    assert.deepEqual(JSON.parse(embedded[1]), { source_report: JSON.parse(JSON.stringify(recorded)), purchase_evidence: null, source_hashes: null });
     assert.doesNotMatch(embedded[1], /[<&]/, 'embedded JSON cannot terminate its element or begin markup');
     assert.deepEqual(manifest.report, { run_id: recorded.run_id, data: 'synthetic', network: 'none', mode: 'recorded' });
     await assert.rejects(() => stageViewer(root, join(parent, 'bad-tag'), 'abc123', 'unsafe"tag', recorded), /Invalid viewer release tag/);
@@ -91,6 +91,42 @@ test('rejects external page assets instead of copying their targets', async () =
     await assert.rejects(() => stageViewer(root, join(parent, 'bad-html')), /Unexpected external or parent asset reference/);
   } finally {
     await rm(root, { recursive: true, force: true });
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test('binds the reviewed purchase export to the raw run and executed capsule before staging', async () => {
+  const root = process.cwd();
+  const reviewed = await readReviewedPurchase(root);
+  const run = JSON.parse(await readFile(join(root, 'examples/telegraph-purchased-run.json'), 'utf8')) as Record<string, unknown>;
+  const purchase = JSON.parse(await readFile(join(root, 'examples/telegraph-purchase.json'), 'utf8')) as Record<string, unknown>;
+  assert.equal(reviewed.report.labels.data, 'synthetic');
+  assert.equal(reviewed.report.labels.network, 'testnet');
+  assert.equal(reviewed.report.labels.mode, 'recorded');
+  assert.equal(reviewed.report.purchases?.[0]?.actual_cost, undefined);
+  assert.equal(reviewed.report.purchases?.[0]?.accounting_evidence, 'none');
+
+  assert.throws(() => validateRecordedPurchase(run, { ...purchase, answer: `${String(purchase.answer)}\n` }), /hash mismatch/);
+  assert.throws(() => validateRecordedPurchase(run, { ...purchase, job_id: 'changed-job' }), /job mismatch/);
+  const wrongProcedure = structuredClone(run);
+  (((wrongProcedure.transfer as Record<string, unknown>).capsule as Record<string, unknown>).procedure as { steps: Array<Record<string, unknown>> }).steps[0].name = 'tampered';
+  assert.throws(() => validateRecordedPurchase(wrongProcedure, purchase), /does not match the executed capsule/);
+
+  const tempRoot = await fixtureRoot();
+  const parent = await mkdtemp(join(tmpdir(), 'collective-purchase-stage-'));
+  const out = join(parent, 'viewer-dist');
+  try {
+    const manifest = await stageViewer(tempRoot, out, 'abc123', 'v1.0.0-alpha.1', reviewed.report, reviewed.source, reviewed.purchase, reviewed.hashes);
+    const html = await readFile(join(out, 'index.html'), 'utf8');
+    const embedded = html.match(/<script type="application\/json" id="recorded-scenario-report">([\s\S]*?)<\/script>/);
+    assert.ok(embedded);
+    const payload = JSON.parse(embedded[1]);
+    assert.deepEqual(payload.source_report, reviewed.source);
+    assert.deepEqual(payload.purchase_evidence, reviewed.purchase);
+    assert.deepEqual(payload.source_hashes, reviewed.hashes);
+    assert.deepEqual(manifest.recorded_evidence, reviewed.hashes);
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
     await rm(parent, { recursive: true, force: true });
   }
 });
