@@ -105,3 +105,17 @@ With `DATABASE_URL`, task operations, results and idempotency keys are stored in
 Queued operations resume when the same request is submitted again, an interrupted running operation stays visible for explicit reconciliation and is not automatically repeated
 
 Without `DATABASE_URL`, task operations remain ephemeral, paid acquisition always uses its separate durable journal
+
+## Local model experiment
+
+An already installed Ollama model can propose a procedure without receiving the reference implementation or held-out inventory rows
+
+```sh
+node scripts/local-proposal.mts /tmp/collective-proposal
+```
+
+The default model is `qwen2.5-coder:7b`, override it with `COLLECTIVE_LOCAL_MODEL`, the script does not download models
+
+It records the request, installed model digest, response and verification result or failure, generation uses the [Ollama generate API](https://docs.ollama.com/api/generate)
+
+A successful local run does not satisfy the live Telegraph purchase gate and does not establish a paired model benchmark result
