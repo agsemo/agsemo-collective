@@ -6,8 +6,15 @@
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"],
-    "skipLibCheck": true
+    "types": [
+      "node"
+    ],
+    "skipLibCheck": true,
+    "erasableSyntaxOnly": true
   },
-  "include": ["src/**/*.mts", "scripts/**/*.mts"]
+  "include": [
+    "src/**/*.mts",
+    "scripts/**/*.mts",
+    "test/integration/**/*.mts"
+  ]
 }

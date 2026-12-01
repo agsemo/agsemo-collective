@@ -31,7 +31,9 @@ The procedure is authored in code, model-driven discovery and a fair model basel
 
 A and B are roles operated by the same team, all inventory data and outcome evidence are synthetic
 
-The memory and budget ledger are in-process, they do not provide durable storage or production authentication
+The default demo uses ephemeral memory, setting `DATABASE_URL` enables PostgreSQL persistence for signed capsules, outcomes and revocations
+
+The application role must not be a superuser or bypass RLS, production authentication and an outbox dispatcher remain unfinished
 
 The Telegraph module contains discovery and budget primitives, a live paid request and its contribution to task completion remain unverified
 
@@ -53,3 +55,17 @@ A completed answer must parse as a bounded procedure and pass local transfer ver
 Unknown outcomes keep their full reservation, rerunning the same operation returns its stored state without another purchase
 
 A stale journal lock requires manual inspection of the original process before removal, API delivery and reported cost do not prove settlement finality
+
+## PostgreSQL checks
+
+Use a dedicated disposable PostgreSQL 17 database for integration tests, the test creates a restricted application role and applies [the memory migration](migrations/001_memory.sql)
+
+```sh
+COLLECTIVE_TEST_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:PORT/DATABASE npm run test:db
+```
+
+Repository commit checks require this variable, the integration test verifies cross-tenant rejection, immutable payloads, persisted revocation and the database-backed demo
+
+For the running app, apply the migration with an administrative connection and grant the application role SELECT, INSERT and UPDATE on the tables, use that restricted role in `DATABASE_URL`
+
+The local demo uses a fixed synthetic tenant, it does not expose a production identity or authorization API

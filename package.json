@@ -8,12 +8,20 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "check": "npm run typecheck && node --check web/app.js",
+    "check": "npm run typecheck && npm run build",
     "start": "node src/server.mts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.web.json",
+    "pretest": "npm run build",
+    "prestart": "npm run build",
+    "test:db": "node --test test/integration/*.test.mts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
   }
 }
