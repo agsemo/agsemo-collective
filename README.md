@@ -165,6 +165,24 @@ A fencing token prevents an old worker from publishing a result after its lease 
 
 Without `DATABASE_URL`, task operations remain ephemeral, paid acquisition always uses its separate durable journal
 
+## Supplied model procedure
+
+[The example procedure](examples/model-procedure.json) was returned unchanged by a fresh Jon agent in this Codex session after receiving the public DSL and inventory contract, no reference solution or transfer results were supplied to that author
+
+The configured agent profile is Jon, the served model identity, generation token count and generation cost were not independently recorded, this is separate from the local Ollama experiments
+
+```sh
+node scripts/evaluate-proposal.mts examples/model-procedure.json supplied-evaluation
+node scripts/verify-evidence.mts supplied-evaluation/transfer.json
+node scripts/transfer-suite.mts examples/model-procedure.json supplied-transfer.json
+```
+
+The frozen procedure passed the author check, the signed A-to-B transfer and 30 deterministic synthetic cases from the public generator, the empty-result negative control passed zero of those 30 cases
+
+The transfer suite uses the same default execution budgets as author evaluation, an earlier 100-call policy rejected this procedure before execution because its declared worst-case budget is 101 calls, both outcomes are retained in the experiment record
+
+This establishes execution of one model-supplied procedure on changed data, it does not establish a model baseline advantage, independent operator trust, secret holdout performance or a paid Telegraph contribution
+
 ## Local model experiment
 
 An already installed Ollama model can propose a procedure without receiving the reference implementation or held-out inventory rows
