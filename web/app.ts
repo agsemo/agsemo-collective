@@ -818,11 +818,46 @@ function updateRunAvailability(): void {
   const button = byId('run') as HTMLButtonElement;
   button.hidden = !capabilities.canRunScenario;
   button.disabled = !capabilities.canRunScenario;
+  const recordedButton = document.getElementById('open-recorded');
+  if (recordedButton) recordedButton.hidden = staged === null;
   const runHelp = document.getElementById('run-help');
   if (runHelp) runHelp.hidden = !capabilities.canRunScenario;
   const notice = document.getElementById('mode-notice');
   if (notice) notice.hidden = capabilities.canRunScenario;
   button.title = capabilities.runDisabledReason ?? '';
+  if (!staged) {
+    const local = deploymentMode() === 'local';
+    const eyebrow = document.querySelector<HTMLElement>('.intro .eyebrow');
+    const title = document.getElementById('intro-title');
+    const copy = document.getElementById('intro-copy');
+    const previewTitle = document.querySelector<HTMLElement>('.preview-title');
+    if (eyebrow) eyebrow.textContent = local ? 'Local mode · synthetic scenario' : 'Evidence viewer · no recorded report bundled';
+    if (title) title.textContent = local ? 'Run a synthetic scenario on your machine' : 'Open an evidence report to inspect';
+    if (copy) copy.textContent = local
+      ? 'Run the built-in A → B → C scenario with synthetic data. It does not repeat the recorded purchase.'
+      : 'Import a report to inspect its saved evidence. This deployment has no recorded run embedded.';
+    if (previewTitle) previewTitle.textContent = local ? 'Local scenario · synthetic data' : 'Inspect imported report evidence';
+    const steps = document.querySelectorAll<HTMLElement>('.pathway li');
+    const localSteps = [
+      ['Agent A runs a built-in procedure', 'Synthetic input; no provider purchase'],
+      ['Local checks run', 'The scenario checks its procedure and result'],
+      ['Agents B and C continue', 'Built-in procedures on synthetic data'],
+    ];
+    const importSteps = [
+      ['Open a saved report', 'Import JSON from your device'],
+      ['Inspect its evidence', 'Claims remain labelled by their source'],
+      ['Export or replace it', 'No agents run in viewer mode'],
+    ];
+    steps.forEach((step, index) => {
+      const [heading, description] = (local ? localSteps : importSteps)[index];
+      const strong = step.querySelector('strong');
+      const text = step.querySelector('p');
+      if (strong) strong.textContent = heading;
+      if (text) text.textContent = description;
+    });
+    const previewNote = document.querySelector<HTMLElement>('.preview-note');
+    if (previewNote) previewNote.textContent = local ? 'This local scenario uses synthetic data and does not repeat the recorded provider purchase' : 'The viewer inspects reports locally and does not execute agents';
+  }
 }
 
 function beginAction(): number {
@@ -1003,15 +1038,15 @@ function resetExample(view: ViewKey = 'timeline'): void {
   setStatus('Showing invented example data, no run was executed');
 }
 
-function resetRecorded(): void {
+function resetRecorded(view: ViewKey = 'timeline'): void {
   if (!staged) return;
   beginAction();
   sourceReport = staged.source;
   currentPurchaseEvidence = staged.purchaseEvidence;
   currentSourceHashes = staged.sourceHashes;
   render(staged.report, false);
-  selectTab('timeline', false);
-  setStatus('Showing a recorded synthetic task execution using a procedure from a testnet purchase with an operator-supplied network label. Cost is unknown, settlement is unverified, and this viewer makes no current network request.');
+  selectTab(view, false);
+  setStatus('Showing the recorded purchase and its synthetic execution. The testnet label is operator-supplied; cost is unknown, settlement is unverified, and this viewer makes no current network request.');
 }
 
 function initialView(): ViewKey {
@@ -1022,7 +1057,7 @@ function initialView(): ViewKey {
 buildTabs();
 render(current, currentIsSample);
 selectTab(initialView(), false);
-setStatus(staged ? 'Showing a recorded synthetic task execution using a procedure from a testnet purchase with an operator-supplied network label. Cost is unknown, settlement is unverified, and this viewer makes no current network request.' : '');
+setStatus(staged ? 'Showing the recorded purchase and its synthetic execution. The testnet label is operator-supplied; cost is unknown, settlement is unverified, and this viewer makes no current network request.' : '');
 updateRunAvailability();
 window.addEventListener('hashchange', () => {
   const wanted = initialView();
@@ -1032,12 +1067,16 @@ byId('run').addEventListener('click', () => {
   void runScenario();
 });
 
+document.getElementById('open-recorded')?.addEventListener('click', () => {
+  resetRecorded('transfer');
+  byId('view-transfer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+});
 document.getElementById('explore-example')?.addEventListener('click', () => {
   resetExample('transfer');
   byId('view-transfer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
 });
 document.getElementById('reset-example')?.addEventListener('click', () => resetExample());
-document.getElementById('reset-recorded')?.addEventListener('click', resetRecorded);
+document.getElementById('reset-recorded')?.addEventListener('click', () => resetRecorded());
 document.getElementById('download-example')?.addEventListener('click', downloadExample);
 document.getElementById('export-report')?.addEventListener('click', exportBundle);
 document.getElementById('download-purchase-record')?.addEventListener('click', downloadPurchaseRecord);

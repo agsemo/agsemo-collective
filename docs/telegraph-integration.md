@@ -1,12 +1,12 @@
 # Telegraph integration report
 
-Status date: 1 December 2026 (UTC). This report separates three kinds of statements and never mixes them:
+Discovery snapshot date: 1 December 2026 (UTC). This report separates three kinds of statements and never mixes them:
 
 - **Documented**: stated on the official pages listed in [Sources](#sources). Not executed by us.
 - **Probed live**: observed by `scripts/telegraph-probe.mts` from our environment. Snapshots are in `test/fixtures/telegraph/`.
 - **Not verified**: neither probed nor otherwise confirmed. Treat as unknown.
 
-Nothing in this repository claims a paid Telegraph request, a receipt or a settlement unless the evidence files named in [Evidence](#evidence-the-paid-test-will-produce) exist. No wallet was created, no funds were requested, and no POST request was sent by the probe.
+The probe described here made no purchase and sent no POST request, later operator-reported purchase evidence is listed in the [source and evidence history](#source-and-evidence-history)
 
 ## 1. Network and endpoints
 
@@ -84,7 +84,9 @@ Fields kept in snapshots are listed in the sanitizer functions of `scripts/teleg
 - Miner registration and a direct call to our own provider: not done, not verified.
 - Settlement of the paid request: `settlement` is recorded as `unverified` by `scripts/live.mts` until a spend listing or ledger entry is attached.
 
-## 7. Procedure for the one real paid test request
+## 7. Historical planned procedure for one paid test request
+
+This was the planned runbook before a paid request was recorded, treat its steps as historical context, do not repeat a purchase to reproduce the saved result
 
 The operator performs the human steps; none of them is automated by this repository. The request cap keeps the spend bounded; units below are micro-USDC (1 000 000 = $1.00 test USDC).
 
@@ -110,7 +112,9 @@ The operator performs the human steps; none of them is automated by this reposit
    ```
 6. After the epoch closes (about three hours on testnet), compare the Anjoman job list and spend listing with the journal entry (`jobId`, cost) and the balance before and after. Attach screenshots of the dashboard Jobs page and the `GET /agent/spend` shape file.
 
-## 8. Evidence the paid test will produce
+## 8. Evidence planned for the paid test
+
+The following describes the planned artifacts, the recorded test now has separate examples linked in the [source and evidence history](#source-and-evidence-history)
 
 Produced by `scripts/live.mts`:
 
@@ -119,16 +123,36 @@ Produced by `scripts/live.mts`:
 
 Not produced by the API-key flow: a transaction hash, `receipt_hash` or `signal_hash`; none is documented for that path. `costUsd` is provider-reported, not independently confirmed. Independent confirmation can come only from the account's spend listing, escrow balance change and dashboard job record. A purchase is described as confirmed only when one of those matches the journal entry.
 
-## 9. Not verified
+## 9. Not verified by the discovery probe
 
-- Any authenticated call: no key was available to the probe, so `/agent/chat`, `/agent/jobs/{id}`, `/agent/spend` and `/engine/escrow/balance` shapes are as documented only.
+- Authenticated API behavior was not verified by this discovery probe, later recorded operator exports do not independently authenticate provider-side responses.
 - The 202 body, the job `status` and `outcome` vocabulary, and whether `answer` is plain JSON or prose with commentary.
 - Faucet behavior, deposit time, and the Anjoman account requirements.
 - Whether a free-form procedure request through `/agent/chat` is routed to a miner that returns a usable structured answer.
 - Settlement of any payment.
 - Miner registration and a direct call to our own provider.
 
-During exploration one CORS preflight (`OPTIONS`) was also sent to `https://backend.telegraphprotocol.com/agent/chat`; it answered 204 and carries no request body or cost. No POST, PUT or DELETE request was sent.
+During exploration one CORS preflight (`OPTIONS`) was also sent to `https://backend.telegraphprotocol.com/agent/chat`; it answered 204 and carries no request body or cost. The probe sent no POST, PUT or DELETE request.
+
+## 10. Source and evidence history
+
+This matrix keeps protocol documentation, network probes, operator exports and local execution checks separate
+
+| Record | Source and date | Supports | Does not establish |
+| --- | --- | --- | --- |
+| Documented API contract | Official Anjoman pages in [Sources](#sources), consulted 1 December 2026 | Published endpoint shapes, account flow and stated limits | That the implementation was called or that a request completed |
+| Discovery probe | `test/fixtures/telegraph/manifest.json` and snapshots, GET probe on 1 December 2026 at 17:05 UTC | The saved responses, status codes and hashes from the allowlisted discovery endpoints | Authenticated purchase behavior, later API state or settlement |
+| Recorded purchase answer | [`examples/telegraph-purchase.json`](../examples/telegraph-purchase.json) and [`examples/telegraph-purchased-run.json`](../examples/telegraph-purchased-run.json), operator exports recorded on 1 December 2026 | The retained answer and hashes, reported operation and job identifiers, and the local A/B synthetic execution report | Independent provider identity, a provider receipt, settlement, or cost when `reported_cost_usd` is `null` |
+| Offline evidence check | `node scripts/verify-evidence.mts FILE.json` and the local synthetic replay described in [DEVELOP.md](../DEVELOP.md#reproduce-with-new-input) | Internal signature consistency and whether the unchanged parsed procedure passes the current synthetic checker on a new input | Permission to execute the historical capsule, independent operator verification or live network behavior |
+| Accounting supplement | `node scripts/refresh-accounting.mts OPERATION_ID JOURNAL_DIR`, authenticated GET only | A timestamped provider-reported job observation bound to the local operation and job | Settlement, ledger confirmation, or an independently authenticated provider receipt |
+
+The hosted viewer opens the recorded run and does not execute agents or make a current purchase
+
+The historical answer can be checked as evidence after its original capsule expires, reuse requires parsing the unchanged answer and issuing a new locally checked capsule for the current input and contract
+
+An unknown cost remains unknown and is never represented as zero
+
+The observed testnet label comes from the operator export, no independent provider identity or network attestation is claimed
 
 ## Sources
 

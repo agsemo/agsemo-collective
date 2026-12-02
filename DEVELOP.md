@@ -197,11 +197,109 @@ For operator-configured memory search, keep the trusted Ed25519 public-key allow
 Keys embedded in reports are not automatically trusted
 See the [memory search script](scripts/search-memory.mts) and [example provider configuration](provider/README.md)
 
+## Refresh accounting for a delivered request
+
+An operator can append a read-only observation for a delivered operation with a stored job ID:
+
+```sh
+TELEGRAPH_API_KEY=... node scripts/refresh-accounting.mts OPERATION_ID JOURNAL_DIR
+```
+
+This sends only `GET /agent/jobs/{id}` and writes a timestamped supplement under `JOURNAL_DIR/accounting/OPERATION_ID`
+
+The supplement retains the request hash, job ID, reserved cap and provider-reported cost, a missing cost remains `null` and settlement stays `unverified`
+
+The command does not POST, reconcile an unresolved request, query the account spend listing or change the original purchase record
+
+Protect the API key and local journal, do not paste the key into shell history or commit the journal
+
 ## Evidence and experiments
 
 All output paths must be new
 Prefer `/tmp` or another directory outside the clone for reports and journals
 Commands that write signed reports, benchmark runs, model proposals or transfer suites reject existing output files rather than overwrite them
+
+## Verify an exported viewer bundle
+
+Export the report shown in the viewer, then check the saved JSON offline:
+
+```sh
+node scripts/verify-evidence.mts /path/to/evidence-recorded.json
+```
+
+The verifier accepts a plain signed transfer report, an autonomous report, a console bundle, or an autonomous bundle
+
+For bundles it checks `source_report` and, when present, cross-binds `purchase_evidence` by operation, job, request and answer hashes, including the parsed procedure
+
+The verifier checks supplied JSON values, the recorded-reuse bridge below calculates and retains the SHA-256 of both original source files alongside its internal field bindings
+
+The JSON result reports schema and integrity checks, `identityTrust: embedded-only`, purchase-binding status, payment status and `executionAuthorization: not-authorized`
+
+Exit code 0 means internally verified, 1 means invalid, and 2 means not applicable to a verified purchased-use result
+
+Embedded signatures establish internal consistency only, not provider identity or independent operator verification
+
+Verification records the saved result and never executes the procedure or contacts Telegraph
+
+An expired historical signature can be checked as integrity evidence, but it does not authorize execution
+
+## Reproduce with new input
+
+The recorded purchase and autonomous report are included at [examples/telegraph-purchase.json](examples/telegraph-purchase.json) and [examples/telegraph-purchased-run.json](examples/telegraph-purchased-run.json)
+
+Create a new state file and two different task inputs outside the clone:
+
+```sh
+EVIDENCE_DIR="$(mktemp -d)"
+STATE="$EVIDENCE_DIR/coordinator-state.json"
+cat > "$EVIDENCE_DIR/task-v1.json" <<'JSON'
+{"seed":"review-v1-first","records":47,"pageSize":6,"category":"fire","version":"v1"}
+JSON
+cat > "$EVIDENCE_DIR/task-v1-new.json" <<'JSON'
+{"seed":"review-v1-new-input","records":83,"pageSize":9,"category":"water","version":"v1"}
+JSON
+cat > "$EVIDENCE_DIR/task-v2.json" <<'JSON'
+{"seed":"review-v2-refusal","records":53,"pageSize":7,"category":"earth","version":"v2"}
+JSON
+```
+
+The task fields are `seed` (string or integer), `records` from 1 to 1000, `pageSize` from 1 to 100, `category` (`fire`, `water` or `earth`) and `version` (`v1` or `v2`)
+
+Verify the two recorded files and re-run the unchanged answer with the current local checker to issue a fresh v1 capsule:
+
+```sh
+node scripts/recorded-reuse.mts "$STATE" "$EVIDENCE_DIR/task-v1.json" examples/telegraph-purchase.json examples/telegraph-purchased-run.json
+```
+
+This calculates and retains the raw source-file hashes, checks the operation, job, request, answer and procedure bindings, then checks the unchanged parsed procedure against the new synthetic input
+
+The original files remain unchanged, no network request or purchase is made
+
+Run the same v1 procedure on a different synthetic dataset without passing purchase files again:
+
+```sh
+node scripts/recorded-reuse.mts "$STATE" "$EVIDENCE_DIR/task-v1-new.json"
+```
+
+Expected result: the JSON output has `status: reused` and `acquisition_calls: 0`, and the reported output count matches the local oracle for the selected category
+
+Try the v1 procedure with the incompatible v2 contract:
+
+```sh
+node scripts/recorded-reuse.mts "$STATE" "$EVIDENCE_DIR/task-v2.json" examples/telegraph-purchase.json examples/telegraph-purchased-run.json
+```
+
+Expected result: the JSON output has `status: refused`, and the task is refused before connector execution because the purchased procedure uses the v1 operation contract
+
+This expected refusal exits with status 1 because the task did not succeed
+
+An expired historical signature can still be checked as integrity evidence, but it is never passed to the coordinator for execution
+
+The bridge issues a fresh local capsule only after checking the unchanged procedure against a new synthetic task
+
+That fresh capsule can be reused for later compatible tasks while it remains valid, a new incompatible contract or expired local capsule is refused before connector execution
+
+The new capsule is a local artifact and does not change the original purchase or establish new paid use
 
 Run the scripted synthetic scenario and export its full report and evidence bundle:
 
@@ -216,7 +314,7 @@ node scripts/evaluate-proposal.mts examples/model-procedure.json /tmp/collective
 node scripts/verify-evidence.mts /tmp/collective-signed-evaluation/transfer.json
 ```
 
-`scripts/verify-evidence.mts` accepts the A/B evidence report written by `scripts/evaluate-proposal.mts` or the console's `agsemo-console-evidence/1` bundle
+`scripts/verify-evidence.mts` accepts the A/B evidence report written by `scripts/evaluate-proposal.mts`, autonomous reports, and console or autonomous evidence bundles
 
 It checks capsule and checker signatures, then compares the included A/B outputs with synthetic inputs
 

@@ -50,6 +50,7 @@ button:disabled { opacity:.6; cursor:not-allowed; }
 button[aria-busy="true"] { cursor:progress; }
 .secondary { background:var(--surface); color:var(--text); border-color:var(--border); }
 .secondary:hover { background:var(--raised); }
+.action-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:12px 20px; border:1px solid var(--border); border-radius:8px; font:500 14px/20px system-ui, sans-serif; text-decoration:none; }
 .text-button { min-height:36px; border:0; border-radius:4px; padding:8px 0; background:transparent; color:var(--accent); font-weight:500; text-decoration:underline; text-underline-offset:4px; }
 .text-button:hover { background:transparent; color:var(--text); }
 .import-control { position:relative; overflow:hidden; }

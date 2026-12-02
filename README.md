@@ -4,6 +4,8 @@ See how a procedure moves between agents, how it is checked, and why an incompat
 
 [Open the evidence viewer](https://agsemo-collective.web.app/)
 
+[Watch the demo](https://www.youtube.com/watch?v=kXWR_P3cEeA)
+
 ## Explore the viewer
 
 1. Inspect the recorded testnet purchase and its synthetic task results
@@ -18,6 +20,12 @@ The [purchase export](examples/telegraph-purchase.json) retains the original ans
 
 The successful request's cost is unknown and settlement is unverified
 The hosted viewer makes no new purchase and does not execute agents
+
+## Reproduce with new input
+
+Follow the [reproduction steps](DEVELOP.md#reproduce-with-new-input) to check the recorded purchase bundle, rerun it on a new synthetic input and see it refused under an incompatible contract
+
+This reruns local synthetic work only, it does not repeat the recorded purchase
 
 ## Run locally
 

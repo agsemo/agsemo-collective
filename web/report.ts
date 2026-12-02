@@ -730,6 +730,8 @@ interface LegacyAgent {
   passed: boolean;
   reason: string | undefined;
   calls: number;
+  expectedCount?: number;
+  actualCount?: number;
   datasetSize: number;
   durationMs: number;
   task: string;
@@ -744,6 +746,12 @@ function legacyAgent(value: unknown): LegacyAgent {
     passed: verification.passed === true,
     reason: typeof verification.reason === 'string' ? verification.reason : undefined,
     calls: num(trace.calls),
+    expectedCount: typeof verification.expectedCount === 'number' && Number.isSafeInteger(verification.expectedCount) && verification.expectedCount >= 0
+      ? verification.expectedCount
+      : undefined,
+    actualCount: typeof verification.actualCount === 'number' && Number.isSafeInteger(verification.actualCount) && verification.actualCount >= 0
+      ? verification.actualCount
+      : undefined,
     datasetSize: num(a.dataset_size),
     durationMs: typeof a.duration_ms === 'number' && Number.isFinite(a.duration_ms) ? a.duration_ms : 0,
     task: str(a.task, 'Inventory export'),
@@ -764,12 +772,21 @@ export function adaptDemoReport(value: unknown): ConsoleReport {
   const capsuleId = capsule ? str(capsule.capsule_id, 'capsule') : 'capsule';
   const capsuleVersion = capsule ? Math.max(1, num(capsule.version)) : 1;
   const contractVersion = capsule && isRec(capsule.environment) ? str(capsule.environment.contract_version, 'v1') : 'v1';
-  const checkedText = (agent: LegacyAgent): string =>
-    `inventory result compared with its source records by the checker (${agent.passed ? 'passed' : 'failed' + (agent.reason ? `: ${agent.reason}` : '')})`;
+  const checkedText = (agent: LegacyAgent): string => {
+    if (agent.expectedCount !== undefined && agent.actualCount !== undefined) {
+      const count = `${agent.actualCount} of ${agent.expectedCount} matching records`;
+      return agent.passed
+        ? `Checker passed: ${count} returned`
+        : `Checker failed: ${count} returned${agent.reason ? ` (${agent.reason})` : ''}`;
+    }
+    return `Inventory result compared with its source records by the checker (${agent.passed ? 'passed' : 'failed' + (agent.reason ? `: ${agent.reason}` : '')})`;
+  };
   const taskOutcome = (agent: LegacyAgent): TaskOutcome =>
     compact({
       status: agent.passed ? ('succeeded' as const) : ('failed' as const),
-      summary: agent.passed ? 'Result matched the source records' : 'Result did not match the source records',
+      summary: agent.expectedCount !== undefined && agent.actualCount !== undefined
+        ? agent.passed ? `Checker passed on ${agent.actualCount} of ${agent.expectedCount} matching records` : `Checker failed on ${agent.actualCount} of ${agent.expectedCount} matching records`
+        : agent.passed ? 'Result matched the source records' : 'Result did not match the source records',
       checked: checkedText(agent),
       connector_calls: agent.calls,
       duration_ms: agent.durationMs,
@@ -1110,35 +1127,107 @@ export function adaptAutonomousReport(value: unknown): ConsoleReport {
   const labels = o.labels as string[];
   const failure = o.failure === null ? null : rec(o.failure, 'autonomous.failure');
   const used = outcome === 'purchased_procedure_used';
-  const status: OutcomeStatus = used ? 'succeeded' : outcome === 'purchased_procedure_rejected' ? 'failed' : outcome === 'delivery_unresolved' ? 'pending' : action === 'abstain' ? 'refused' : 'blocked';
-  const summary = used
-    ? 'Purchased procedure passed transfer gates and was used'
-    : outcome === 'purchased_procedure_rejected'
-      ? 'Purchased procedure was rejected; any built-in fallback is a separate local control'
-      : outcome === 'delivery_unresolved'
-        ? 'Delivery could not be confirmed; purchased content was not used'
-        : 'No purchase was made for this task';
-  const details = [summary, `Decision: ${action}`, `Settlement: ${o.settlement}`];
-  if (failure) details.push(`Failure: ${text(failure, 'reason', 'autonomous.failure')} (${text(failure, 'phase', 'autonomous.failure')})`);
-  if (typeof o.request_sha256 === 'string') details.push(`Request SHA-256: ${o.request_sha256}`);
-  if (typeof o.answer_sha256 === 'string') details.push(`Answer SHA-256: ${o.answer_sha256}`);
-  const actions: TaskAction[] = o.purchase_attempts === 1
-    ? [{ operation: 'provider acquisition', description: 'One purchase request; delivery and settlement are reported separately', connector_calls: 0, status: used ? 'ok' : outcome === 'purchased_procedure_rejected' ? 'failed' : 'skipped' }]
-    : [];
-  const tasks: TaskEntry[] = [{
-    task_id: operationId,
-    agent: 'A',
-    title: 'Autonomous procedure acquisition',
-    input_summary: `Operation ${operationId}`,
-    decision: action,
-    reasons: strings(decision, 'reasons', 'autonomous.decision'),
-    actions,
-    outcome: { status, summary, checked: details.join('. '), connector_calls: 0 },
-  }];
+  const purchaseAttempts = o.purchase_attempts as 0 | 1;
+  const transferSource = o.transfer === null ? undefined : rec(o.transfer, 'autonomous.transfer');
+  const baseTransfer = o.transfer === null ? undefined : adaptDemoReport(o.transfer);
+  const sourceCreatedAt = typeof transferSource?.created_at === 'string' && !Number.isNaN(Date.parse(transferSource.created_at))
+    ? transferSource.created_at
+    : undefined;
+  const decisionReasons = strings(decision, 'reasons', 'autonomous.decision');
+  const tasks: TaskEntry[] = [];
+  if (purchaseAttempts === 0) {
+    const status: OutcomeStatus = action === 'abstain' ? 'refused' : 'blocked';
+    tasks.push({
+      task_id: operationId,
+      agent: 'Runner',
+      title: 'Autonomous acquisition decision',
+      decision: action,
+      reasons: decisionReasons,
+      actions: [],
+      outcome: { status, summary: 'No purchase was made for this task', checked: `Decision: ${action}. Settlement: unverified` },
+    });
+  } else {
+    const purchaseState = o.purchase_state;
+    const acquisitionStatus: OutcomeStatus = purchaseState === 'delivered' ? 'succeeded' : purchaseState === 'failed' ? 'failed' : 'pending';
+    const acquisitionSummary = purchaseState === 'delivered'
+      ? `Provider reported delivery${typeof o.job_id === 'string' ? ` for job ${o.job_id}` : ''}`
+      : purchaseState === 'failed'
+        ? 'Provider reported a failed acquisition'
+        : 'Acquisition delivery is not confirmed';
+    const acquisitionDetails = [
+      `Purchase state: ${purchaseState ?? 'unknown'}`,
+      `HTTP status: ${o.http_status ?? 'not stated'}`,
+      `Job ID: ${typeof o.job_id === 'string' ? o.job_id : 'not stated'}`,
+      `Request SHA-256: ${o.request_sha256}`,
+      ...(typeof o.answer_sha256 === 'string' ? [`Answer SHA-256: ${o.answer_sha256}`] : []),
+    ];
+    tasks.push({
+      task_id: `${operationId}-acquisition`,
+      agent: 'Provider',
+      title: 'Acquire procedure from provider',
+      input_summary: typeof o.job_id === 'string' ? `Provider job ${o.job_id}` : `Operation ${operationId}`,
+      decision: 'buy',
+      reasons: decisionReasons,
+      actions: [],
+      outcome: { status: acquisitionStatus, summary: acquisitionSummary, checked: acquisitionDetails.join('. ') },
+    });
+
+    const eventList = o.events as Rec[];
+    const parsedEvent = eventList.find((event) => event.type === 'parsed');
+    const transferEvent = eventList.find((event) => event.type === 'transfer_checked');
+    const parsed = Boolean(parsedEvent);
+    const gatesPassed = transferEvent?.passed === true;
+    const parseTaskStatus: OutcomeStatus = gatesPassed ? 'succeeded'
+      : failure?.phase === 'parse' || failure?.phase === 'execution_and_verification' || failure?.phase === 'transfer_gates' ? 'failed'
+        : parsed ? 'pending' : 'blocked';
+    const parseSummary = gatesPassed
+      ? 'Delivered procedure parsed and recorded transfer checks passed'
+      : failure?.phase === 'parse'
+        ? 'Delivered answer was rejected by the procedure parser'
+        : failure?.phase === 'execution_and_verification'
+          ? 'Procedure parsed but execution or verification did not pass'
+          : failure?.phase === 'transfer_gates'
+            ? 'Procedure parsed but a transfer gate failed'
+            : 'Parse and verification result is not stated';
+    const parseDetails = [
+      `Parser event: ${parsed ? 'recorded' : failure?.phase === 'parse' ? 'rejected' : 'not stated'}`,
+      `Transfer check event: ${transferEvent ? transferEvent.passed === true ? 'passed' : 'failed' : 'not stated'}`,
+      `Settlement: ${o.settlement}`,
+      ...(failure ? [`Failure: ${text(failure, 'reason', 'autonomous.failure')} (${text(failure, 'phase', 'autonomous.failure')})`] : []),
+    ];
+    tasks.push({
+      task_id: `${operationId}-parse-verify`,
+      agent: 'Runner',
+      title: 'Parse and verify delivered procedure',
+      decision: 'buy',
+      reasons: ['The delivered answer is parsed and its execution and transfer checks are reported separately'],
+      actions: [
+        { operation: 'bounded procedure parser', description: 'Parse delivered answer', connector_calls: 0, status: parsed ? 'ok' : failure?.phase === 'parse' ? 'failed' : 'skipped' },
+        { operation: 'transfer checks', description: 'Run execution, verification, and transfer gates', connector_calls: 0, status: gatesPassed ? 'ok' : failure?.phase === 'transfer_gates' || failure?.phase === 'execution_and_verification' ? 'failed' : 'skipped' },
+      ],
+      outcome: { status: parseTaskStatus, summary: parseSummary, checked: parseDetails.join('. ') },
+    });
+  }
+
+  if (baseTransfer) {
+    for (const task of baseTransfer.tasks ?? []) {
+      if (task.agent === 'A') {
+        tasks.push({
+          ...task,
+          title: 'Run acquired procedure on source data',
+          decision: 'buy',
+          reasons: ['The delivered procedure was run on agent A source data', ...decisionReasons],
+        });
+      } else if (task.agent === 'B') {
+        tasks.push({ ...task, title: 'Reuse procedure with agent B data' });
+      } else {
+        tasks.push(task);
+      }
+    }
+  }
   const localTask = localExplorationTask(o.local_exploration, operationId);
   if (localTask) tasks.push(localTask);
 
-  const purchaseAttempts = o.purchase_attempts as 0 | 1;
   const purchases: PurchaseEntry[] = purchaseAttempts === 0 ? [] : [{
     operation_id: operationId,
     description: 'Autonomous provider acquisition; cost and settlement are not independently verified',
@@ -1149,11 +1238,6 @@ export function adaptAutonomousReport(value: unknown): ConsoleReport {
     accounting_evidence: 'none',
     note: typeof o.reported_cost_usd === 'number' ? 'Provider-reported cost; settlement remains unverified' : 'Cost is unknown; no provider-reported amount was included',
   }];
-  const transferSource = used ? rec(o.transfer, 'autonomous.transfer') : undefined;
-  const baseTransfer = used ? adaptDemoReport(o.transfer) : undefined;
-  const sourceCreatedAt = typeof transferSource?.created_at === 'string' && !Number.isNaN(Date.parse(transferSource.created_at))
-    ? transferSource.created_at
-    : undefined;
   const limitations = [
     'Autonomous report values are supplied by the run and are not independently verified by this console',
     'Provider-reported delivery is not proof of payment or settlement; settlement is unverified',
@@ -1164,7 +1248,7 @@ export function adaptAutonomousReport(value: unknown): ConsoleReport {
   if (typeof o.reported_cost_usd !== 'number') limitations.push('Acquisition cost is unknown because the provider report did not include a cost');
 
   return compact({
-    ...(baseTransfer ?? {}),
+    ...(used ? baseTransfer ?? {} : {}),
     run_id: operationId,
     created_at: sourceCreatedAt ?? 'not stated',
     labels: { data: 'synthetic', network: labels.includes('testnet') ? 'testnet' : 'none', operator: labels.includes('same operator') ? 'same operator' : 'not independently stated', mode: 'recorded' },

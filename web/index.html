@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Explore a recorded synthetic scenario: a scripted procedure is checked, reused on new data and refused under a changed contract">
+  <meta name="description" content="Inspect a recorded testnet-purchased procedure used on synthetic data. Cost is unknown, settlement unverified, agents share one operator">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="agsemo collective">
-  <meta property="og:title" content="Follow the work between agents · agsemo collective">
-  <meta property="og:description" content="Explore a recorded synthetic scenario, try the invented example or open your own report">
+  <meta property="og:title" content="Recorded procedure purchase · agsemo collective">
+  <meta property="og:description" content="Inspect a recorded testnet-purchased procedure used on synthetic data. Cost is unknown and settlement unverified">
   <meta property="og:url" content="https://agsemo-collective.web.app/">
   <meta property="og:image" content="https://agsemo-collective.web.app/social-preview.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A scripted procedure is checked with its conditions and evidence, reused by a second agent, then refused under an incompatible contract">
+  <meta property="og:image:alt" content="Illustration of agent A receiving a procedure, a check of its conditions and evidence, then agent B reusing it on different data">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Follow the work between agents · agsemo collective">
-  <meta name="twitter:description" content="Explore a recorded synthetic scenario, try the invented example or open your own report">
+  <meta name="twitter:title" content="Recorded procedure purchase · agsemo collective">
+  <meta name="twitter:description" content="Inspect a recorded testnet-purchased procedure used on synthetic data. Cost is unknown and settlement unverified">
   <meta name="twitter:image" content="https://agsemo-collective.web.app/social-preview.png">
-  <meta name="twitter:image:alt" content="A scripted procedure moves from agent A through a check to agent B">
-  <title>agsemo collective · Evidence viewer</title>
+  <meta name="twitter:image:alt" content="Illustration of agent A receiving a procedure, a check of its conditions and evidence, then agent B reusing it on different data">
+  <title>Recorded purchase evidence · agsemo collective</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -31,27 +31,29 @@
   </header>
   <section class="intro" id="intro" aria-labelledby="intro-title">
     <div class="intro-content">
-      <p class="eyebrow">A scripted procedure, checked and reused</p>
-      <h1 id="intro-title">Follow a procedure <br>across synthetic runs</h1>
-      <p id="intro-copy" class="intro-copy">Inspect the checks, see a procedure reused on different synthetic data, and why a changed contract is refused</p>
+      <p class="eyebrow">Recorded testnet purchase · synthetic execution</p>
+      <h1 id="intro-title">Inspect a purchased procedure <br>used on synthetic data</h1>
+      <p id="intro-copy" class="intro-copy">The saved run records 7/7 checked records for A and 15/15 for B on different synthetic datasets. A and B are software roles run by the same team; this does not establish independent learning or measured benefit</p>
       <div class="entry-actions">
-        <button id="explore-example" type="button">Explore example <span aria-hidden="true">→</span></button>
+        <button id="open-recorded" type="button">Inspect recorded purchase <span aria-hidden="true">→</span></button>
+        <a class="secondary action-link" href="https://github.com/agsemo/agsemo-collective#reproduce-with-new-input">Reproduce with new input ↗</a>
         <label class="import-control secondary">Import report<input id="import" type="file" accept="application/json,.json" aria-label="Import report" aria-describedby="import-help"></label>
         <button id="run" type="button" hidden disabled>Run scenario</button>
       </div>
+      <p class="helper"><button id="explore-example" class="text-button" type="button">Explore invented example</button></p>
       <p id="run-help" class="helper" hidden>Runs a synthetic A → B → C scenario with built-in procedures, no API key or payment needed</p>
       <p class="helper" id="import-help">Have a report? Open a JSON file, up to 2 MB, it stays on your device</p>
-      <p class="helper" id="mode-notice">This viewer displays recorded synthetic task execution evidence locally and makes no current network request. The purchase network is operator-labelled testnet; cost is unknown and settlement is unverified</p>
-      <button id="download-example" class="text-button" type="button">Download invented example JSON</button>
+      <p class="helper" id="mode-notice">This page shows a later saved purchase and synthetic execution, not the historical scripted scene in the video. It makes no current network request. The testnet label is operator-supplied; cost is unknown and settlement is unverified</p>
+      <p class="helper"><button id="download-example" class="text-button" type="button">Download invented example JSON</button></p>
     </div>
-    <div class="procedure-preview" aria-label="How procedure checks work">
-      <p class="preview-title">How procedure checks work</p>
+    <div class="procedure-preview" aria-label="Summary of the recorded purchase and synthetic execution">
+      <p class="preview-title">Recorded procedure · synthetic checks · same operator</p>
       <ol class="pathway">
-        <li><span class="agent-mark" aria-hidden="true">A</span><div><strong>Prepare a procedure</strong><p>A scripted task uses a procedure</p></div></li>
-        <li class="pathway-check"><span class="agent-mark" aria-hidden="true">✓</span><div><strong>Check before sharing</strong><p>The procedure and its conditions travel together</p></div></li>
-        <li><span class="agent-mark" aria-hidden="true">B</span><div><strong>Reuse on different data</strong><p>Compare the result with a run without it</p></div></li>
+        <li><span class="agent-mark" aria-hidden="true">A</span><div><strong>Recorded procedure purchase</strong><p>Provider response saved; cost unknown, settlement unverified</p></div></li>
+        <li class="pathway-check"><span class="agent-mark" aria-hidden="true">✓</span><div><strong>Local checks passed</strong><p>Saved procedure matched; A returned 7/7 expected records</p></div></li>
+        <li><span class="agent-mark" aria-hidden="true">B</span><div><strong>Used on another synthetic dataset</strong><p>B returned 15/15 expected records; no independent operator or baseline</p></div></li>
       </ol>
-      <p class="preview-note">A different API contract needs a new check</p>
+      <p class="preview-note">These checks establish this saved run only; they do not establish model generalization, monetary savings, or settlement</p>
     </div>
   </section>
   <section class="report-context" aria-label="Current report">

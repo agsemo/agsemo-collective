@@ -67,6 +67,14 @@ test('used and rejected outcomes only show purchased transfer when the purchased
     used_purchased_content: true,
     reported_cost_usd: 0.00002,
     answer_sha256: 'b'.repeat(64),
+    events: [
+      { type: 'decision', action: 'buy' },
+      { type: 'purchase_requested' },
+      { type: 'purchase_returned', state: 'delivered' },
+      { type: 'parsed' },
+      { type: 'transfer_checked', passed: true },
+      { type: 'outcome', reason: 'purchased_procedure_used' },
+    ],
     transfer,
   });
   const used = adaptAutonomousReport(usedSource);
@@ -78,6 +86,15 @@ test('used and rejected outcomes only show purchased transfer when the purchased
   assert.equal(parseConsoleReport(used).created_at, transfer.created_at);
   assert.match(used.tasks?.[0].outcome.checked ?? '', /Request SHA-256/);
   assert.match(used.tasks?.[0].outcome.checked ?? '', /Answer SHA-256/);
+  assert.deepEqual(used.tasks?.map((task) => task.agent), ['Provider', 'Runner', 'A', 'B', 'C']);
+  assert.match(used.tasks?.[0].outcome.summary ?? '', /job-1/);
+  assert.equal(used.tasks?.[1].outcome.status, 'succeeded');
+  assert.match(used.tasks?.[2].outcome.summary ?? '', /7 of 7 matching records/);
+  assert.match(used.tasks?.[3].outcome.summary ?? '', /15 of 15 matching records/);
+  assert.equal(used.tasks?.[4].outcome.status, 'refused');
+  assert.ok(used.tasks?.every((task) => !`${task.outcome.summary} ${task.outcome.checked}`.includes('trial')));
+  assert.equal(used.tasks?.[2].cost, undefined);
+  assert.equal(used.tasks?.[3].cost, undefined);
 
   const rejectedSource = baseReport({
     decision: { ...baseReport().decision as object, action: 'buy' },
@@ -88,7 +105,8 @@ test('used and rejected outcomes only show purchased transfer when the purchased
     transfer: null,
   });
   const rejected = adaptAutonomousReport(rejectedSource);
-  assert.equal(rejected.tasks?.[0].outcome.status, 'failed');
+  assert.equal(rejected.tasks?.[0].outcome.status, 'succeeded');
+  assert.equal(rejected.tasks?.[1].outcome.status, 'failed');
   assert.equal(rejected.transfer, undefined);
   assert.equal(rejected.purchases?.[0].operation_state, 'delivered');
   assert.equal(parseConsoleReport(rejected).created_at, 'not stated');
@@ -124,12 +142,13 @@ test('local fallback is a distinct built-in control, never a purchased transfer'
   });
   const adapted = adaptAutonomousReport(source);
   assert.equal(adapted.transfer, undefined);
-  assert.equal(adapted.tasks?.length, 2);
-  assert.equal(adapted.tasks?.[0].outcome.status, 'failed');
-  assert.equal(adapted.tasks?.[1].outcome.status, 'succeeded');
+  assert.equal(adapted.tasks?.length, 3);
+  assert.equal(adapted.tasks?.[0].outcome.status, 'succeeded');
+  assert.equal(adapted.tasks?.[1].outcome.status, 'failed');
+  assert.equal(adapted.tasks?.[2].outcome.status, 'succeeded');
   assert.doesNotThrow(() => parseConsoleReport(adapted));
-  assert.match(adapted.tasks?.[1].outcome.summary ?? '', /not used/);
-  assert.match(adapted.tasks?.[1].title ?? '', /Built-in/);
+  assert.match(adapted.tasks?.[2].outcome.summary ?? '', /not used/);
+  assert.match(adapted.tasks?.[2].title ?? '', /Built-in/);
 });
 
 test('unresolved delivery remains pending with unknown cost and no transfer', () => {
