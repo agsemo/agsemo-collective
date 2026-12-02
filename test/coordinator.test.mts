@@ -3,20 +3,22 @@ import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {AtomicFileCoordinatorStore,SyntheticInventoryCoordinator,type CoordinatorTask} from '../src/coordinator.mts';
+import {AtomicFileCoordinatorStore,CoordinatorPersistenceError,SyntheticInventoryCoordinator,type CoordinatorTask,type PurchaseProvenanceReference} from '../src/coordinator.mts';
 import {expectedRecords,expectedRecordsV2,generateInventory} from '../src/inventory-api.mts';
 import {inventoryProcedure} from '../src/runtime.mts';
 
 const access={tenant:'operator-a',collective:'synthetic-team'};
+const purchaseProvenance:PurchaseProvenanceReference={purchaseEvidenceSha256:'a'.repeat(64),autonomousReportSha256:'b'.repeat(64),operationId:'op-17',jobId:'job-5',requestSha256:'c'.repeat(64),answerSha256:'d'.repeat(64),reportedCostUsd:null,settlement:'unverified'};
 
 test('coordinator persists verified procedure and reuses its digest after coordinator restart',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'inventory-coordinator-')),path=join(dir,'state.json');let acquisitions=0;
- const acquirer=async()=>{acquisitions++;return {procedure:inventoryProcedure(1001),origin:'injected-acquisition' as const};};
+ const acquirer=async()=>{acquisitions++;return {procedure:inventoryProcedure(1001),origin:'injected-acquisition' as const,purchaseCalls:0,purchaseProvenance};};
  try{
   const first=new SyntheticInventoryCoordinator({access,store:new AtomicFileCoordinatorStore(path),acquireProcedure:acquirer});
   const taskA:CoordinatorTask={seed:'first-task',records:47,pageSize:6,category:'fire',version:'v1'};
   const verified=await first.run(taskA);
-  assert.equal(verified.status,'verified');assert.equal(verified.acquisitionCalls,1);assert.equal(verified.purchaseCalls,null,'injected acquisition has no purchase evidence');assert.ok(verified.connectorCalls>0);assert.equal(verified.actualCount,verified.records.length);
+  assert.equal(verified.status,'verified');assert.equal(verified.acquisitionCalls,1);assert.equal(verified.purchaseCalls,0,'coordinator acquisition does not make payment calls');assert.ok(verified.connectorCalls>0);assert.equal(verified.actualCount,verified.records.length);
+  assert.deepEqual(verified.purchaseProvenance,purchaseProvenance);
   assert.deepEqual([...verified.records].sort((a,b)=>a.id.localeCompare(b.id)),expectedRecords(generateInventory({seed:taskA.seed,count:taskA.records}),taskA.category));
   const digest=verified.capsuleDigest,procedureDigest=verified.procedureDigest,taskId=verified.taskId;
   assert.ok(digest);
@@ -26,6 +28,7 @@ test('coordinator persists verified procedure and reuses its digest after coordi
   const reused=await restarted.run(taskB);
   assert.equal(reused.status,'reused');assert.notEqual(reused.taskId,taskId);assert.equal(reused.capsuleDigest,digest);assert.equal(reused.procedureDigest,procedureDigest);
   assert.equal(reused.acquisitionCalls,0);assert.equal(reused.purchaseCalls,0);assert.ok(reused.connectorCalls>0);assert.equal(reused.actualCount,reused.records.length);
+  assert.deepEqual(reused.purchaseProvenance,purchaseProvenance,'historic acquisition provenance is retained unchanged on reuse');
   assert.deepEqual([...reused.records].sort((a,b)=>a.id.localeCompare(b.id)),expectedRecords(generateInventory({seed:taskB.seed,count:taskB.records}),taskB.category));
   assert.equal(acquisitions,1,'restart reuses the saved artifact without acquisition');
 
@@ -89,6 +92,35 @@ test('expired cached artifact is refused before connector execution',async()=>{
   const expired=await coordinator.run(task);
   assert.equal(expired.status,'refused');assert.equal(expired.reason,'artifact-expired');assert.equal(expired.connectorCalls,0);assert.equal(expired.acquisitionCalls,0);assert.equal(expired.purchaseCalls,0);
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('checker/admission failure is persisted with execution counts and no artifact',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'inventory-coordinator-admission-')),path=join(dir,'state.json');
+ try{
+  const coordinator=new SyntheticInventoryCoordinator({access,store:new AtomicFileCoordinatorStore(path),admitArtifact:async()=>{throw Error('checker process unavailable');}});
+  const failed=await coordinator.run({seed:'admission-error',records:8,pageSize:4,category:'fire',version:'v1'});
+  assert.equal(failed.status,'failed');assert.equal(failed.failureCode,'admission_failed');assert.match(failed.reason??'',/checker process unavailable/);
+  assert.ok(failed.connectorCalls>0);assert.ok(failed.actualCount>0);assert.equal(failed.acquisitionCalls,1);assert.equal(failed.purchaseCalls,0);
+  const snapshot=await new AtomicFileCoordinatorStore(path).load(access);assert.equal(snapshot.artifacts.length,0);assert.equal(snapshot.tasks.length,1);assert.equal(snapshot.tasks[0]?.failureCode,'admission_failed');
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('malformed purchase provenance is rejected and persisted without admission',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'inventory-coordinator-provenance-')),path=join(dir,'state.json');
+ try{
+  const coordinator=new SyntheticInventoryCoordinator({access,store:new AtomicFileCoordinatorStore(path),acquireProcedure:async()=>({procedure:inventoryProcedure(),origin:'operator-supplied',purchaseCalls:0,purchaseProvenance:{...purchaseProvenance,answerSha256:'not-a-hash'}})});
+  const failed=await coordinator.run({seed:'bad-provenance',records:4,pageSize:2,category:'fire',version:'v1'});
+  assert.equal(failed.status,'failed');assert.equal(failed.failureCode,'acquisition_failed');assert.equal(failed.connectorCalls,0);
+  const snapshot=await new AtomicFileCoordinatorStore(path).load(access);assert.equal(snapshot.artifacts.length,0);assert.equal(snapshot.tasks[0]?.purchaseProvenance,null);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('persistence failure rejects result with explicit commit state',async()=>{
+ let saves=0;
+ const store={async load(){return {revision:0,access,artifacts:[],tasks:[]};},async save(){saves++;throw new CoordinatorPersistenceError('injected failure before commit','not_committed');}};
+ const coordinator=new SyntheticInventoryCoordinator({access,store});
+ await assert.rejects(coordinator.run({seed:'save-error',records:8,pageSize:4,category:'fire',version:'v1'}),(error:unknown)=>error instanceof CoordinatorPersistenceError&&error.commitState==='not_committed');
+ assert.equal(saves,1);
 });
 
 test('file state uses compare-and-swap and is bound to one operator scope',async()=>{

@@ -12,13 +12,14 @@ const MAX_RECORDS=1000,MAX_PAGE_SIZE=100,MAX_ARTIFACTS=64,MAX_TASKS=10000,MAX_ST
 export type AcquisitionOrigin='reference-template'|'operator-supplied'|'injected-acquisition';
 export interface CoordinatorTask {seed:string|number;records:number;pageSize:number;category:string;version:ContractVersion;reuseCapsuleDigest?:string}
 export interface AcquisitionRequest {contractVersion:ContractVersion;contractDigest:string;maximumRecords:number}
-export interface AcquisitionResult {procedure:Procedure;origin:AcquisitionOrigin;purchaseCalls?:number|null}
+export interface PurchaseProvenanceReference {readonly purchaseEvidenceSha256:string;readonly autonomousReportSha256:string;readonly operationId:string;readonly jobId:string;readonly requestSha256:string;readonly answerSha256:string;readonly reportedCostUsd:number|null;readonly settlement:'unverified'}
+export interface AcquisitionResult {procedure:Procedure;origin:AcquisitionOrigin;purchaseCalls?:number|null;purchaseProvenance?:PurchaseProvenanceReference|null}
 export interface StoredCoordinatorArtifact {
- contractVersion:ContractVersion;contractDigest:string;procedure:Procedure;procedureDigest:string;origin:AcquisitionOrigin;acquisitionPurchaseCalls:number|null;revoked?:boolean;revocationReason?:string;
+ contractVersion:ContractVersion;contractDigest:string;procedure:Procedure;procedureDigest:string;origin:AcquisitionOrigin;acquisitionPurchaseCalls:number|null;purchaseProvenance:PurchaseProvenanceReference|null;revoked?:boolean;revocationReason?:string;
  capsule:Capsule;capsuleDigest:string;attestation:Attestation;authorPublicKey:string;checkerPublicKey:string;
  verification:{passed:true;expectedCount:number;actualCount:number;resultDigest:string;checkerResultDigest:string;oracle:'verifyInventoryResult'|'verifyV2Result';checkerView:'native-v1'|'v2-normalized-to-v1'};nodes:NodeRow[];edges:EdgeRow[];
 }
-export interface StoredCoordinatorTask {taskId:string;contractVersion:ContractVersion;contractDigest:string;seed:string|number;records:number;pageSize:number;category:string;status:'verified'|'reused'|'refused'|'failed';procedureDigest?:string;capsuleDigest?:string;inputDigest:string;outputDigest?:string;actualCount:number;connectorCalls:number;acquisitionCalls:0|1;purchaseCalls:number|null;reason?:string}
+export interface StoredCoordinatorTask {taskId:string;contractVersion:ContractVersion;contractDigest:string;seed:string|number;records:number;pageSize:number;category:string;status:'verified'|'reused'|'refused'|'failed';procedureDigest?:string;capsuleDigest?:string;inputDigest:string;outputDigest?:string;actualCount:number;connectorCalls:number;acquisitionCalls:0|1;purchaseCalls:number|null;purchaseProvenance:PurchaseProvenanceReference|null;failureCode?:'acquisition_failed'|'procedure_invalid'|'runtime_failed'|'oracle_failed'|'checker_failed'|'admission_failed';reason?:string}
 export interface CoordinatorSnapshot {revision:number;access:Access;artifacts:StoredCoordinatorArtifact[];tasks:StoredCoordinatorTask[]}
 export interface CoordinatorStore {
  load(access:Access):Promise<CoordinatorSnapshot>;
@@ -26,6 +27,7 @@ export interface CoordinatorStore {
 }
 export interface CoordinatorTaskResult extends Omit<StoredCoordinatorTask,'records'> {records:RowV1[]|RowV2[];origin?:AcquisitionOrigin;revision:number}
 export type ProcedureAcquirer=(request:AcquisitionRequest)=>Promise<AcquisitionResult>;
+export type ArtifactAdmitter=(args:{procedure:Procedure;origin:AcquisitionOrigin;acquisitionPurchaseCalls:number|null;purchaseProvenance:PurchaseProvenanceReference|null;validityMs:number;version:ContractVersion;contractDigest:string;access:Access;source:RowV1[];result:unknown;rawResult:unknown;category:string;expectedCount:number;actualCount:number})=>Promise<StoredCoordinatorArtifact>;
 
 function validAccess(access:unknown):asserts access is Access{
  if(!access||typeof access!=='object'||typeof (access as Access).tenant!=='string'||!(access as Access).tenant.trim()||typeof (access as Access).collective!=='string'||!(access as Access).collective.trim())throw Error('Authenticated tenant and collective required');
@@ -59,6 +61,23 @@ function purchaseEvidence(acquisition:AcquisitionResult):number|null{
  if(!Number.isSafeInteger(acquisition.purchaseCalls)||acquisition.purchaseCalls<0||acquisition.purchaseCalls>100)throw Error('Invalid purchase call evidence');
  return acquisition.purchaseCalls;
 }
+function purchaseProvenance(value:unknown,origin:AcquisitionOrigin):PurchaseProvenanceReference|null{
+ if(value===undefined||value===null)return null;
+ if(origin!=='operator-supplied'&&origin!=='injected-acquisition')throw Error('Purchase provenance requires an operator-supplied or injected acquisition');
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid purchase provenance reference');
+ const candidate=value as Record<string,unknown>,hashes=['purchaseEvidenceSha256','autonomousReportSha256','requestSha256','answerSha256'],ids=['operationId','jobId'];
+ if(Object.keys(candidate).some(key=>!['purchaseEvidenceSha256','autonomousReportSha256','operationId','jobId','requestSha256','answerSha256','reportedCostUsd','settlement'].includes(key))||hashes.some(key=>typeof candidate[key]!=='string'||!/^[a-f0-9]{64}$/.test(candidate[key] as string))||ids.some(key=>typeof candidate[key]!=='string'||!(candidate[key] as string).trim()||(candidate[key] as string).length>128)||!(candidate.reportedCostUsd===null||(typeof candidate.reportedCostUsd==='number'&&Number.isFinite(candidate.reportedCostUsd)&&candidate.reportedCostUsd>=0&&candidate.reportedCostUsd<=100))||candidate.settlement!=='unverified')throw Error('Invalid purchase provenance reference');
+ return Object.freeze({...candidate}) as unknown as PurchaseProvenanceReference;
+}
+
+export class CoordinatorPersistenceError extends Error {
+ readonly commitState:'not_committed'|'unknown';
+ constructor(message:string,commitState:'not_committed'|'unknown',options?:ErrorOptions){super(message,options);this.name='CoordinatorPersistenceError';this.commitState=commitState;}
+}
+async function saveSnapshot(store:CoordinatorStore,access:Access,revision:number,snapshot:Omit<CoordinatorSnapshot,'revision'>):Promise<number>{
+ try{return await store.save(access,revision,snapshot);}
+ catch(error){if(error instanceof CoordinatorPersistenceError)throw error;throw new CoordinatorPersistenceError(`Coordinator state save failed; committed result status is unknown: ${String(error instanceof Error?error.message:error).slice(0,200)}`,'unknown',{cause:error});}
+}
 function verifyOutput(version:ContractVersion,records:unknown,source:RowV1[],category:string){
  if(version==='v1'){
   const verification=verifyInventoryResult({result:{category,records},sourceItems:source,category});
@@ -91,9 +110,13 @@ function validateSnapshot(snapshot:CoordinatorSnapshot,access:Access):Coordinato
   if(contracts.has(artifact.contractDigest)||capsules.has(artifact.capsuleDigest))throw Error('Duplicate coordinator artifact');
   contracts.add(artifact.contractDigest);capsules.add(artifact.capsuleDigest);
   if(artifact.verification?.passed!==true||!Number.isSafeInteger(artifact.verification.expectedCount)||!Number.isSafeInteger(artifact.verification.actualCount)||!/^[a-f0-9]{64}$/.test(artifact.verification.resultDigest)||!/^[a-f0-9]{64}$/.test(artifact.verification.checkerResultDigest)||(artifact.revoked!==undefined&&typeof artifact.revoked!=='boolean')||(artifact.acquisitionPurchaseCalls!==null&&(!Number.isSafeInteger(artifact.acquisitionPurchaseCalls)||artifact.acquisitionPurchaseCalls<0||artifact.acquisitionPurchaseCalls>100))||(artifact.origin!=='injected-acquisition'&&artifact.acquisitionPurchaseCalls!==0))throw Error('Invalid stored procedure verification');
+  artifact.purchaseProvenance=purchaseProvenance(artifact.purchaseProvenance,artifact.origin);
   validateOrigin(artifact.origin);verifyStoredArtifact(artifact,access);ProvenanceGraph.fromEdgeRows(access.tenant,artifact.edges,artifact.nodes);
  }
- for(const task of snapshot.tasks)if(!task||typeof task.taskId!=='string'||!task.taskId||(task.contractVersion!=='v1'&&task.contractVersion!=='v2')||!['verified','reused','refused','failed'].includes(task.status)||(task.acquisitionCalls!==0&&task.acquisitionCalls!==1)||(task.purchaseCalls!==null&&(!Number.isSafeInteger(task.purchaseCalls)||task.purchaseCalls<0||task.purchaseCalls>100))||!Number.isSafeInteger(task.connectorCalls)||task.connectorCalls<0)throw Error('Invalid stored coordinator task');
+ for(const task of snapshot.tasks){
+  if(!task||typeof task.taskId!=='string'||!task.taskId||(task.contractVersion!=='v1'&&task.contractVersion!=='v2')||!['verified','reused','refused','failed'].includes(task.status)||(task.acquisitionCalls!==0&&task.acquisitionCalls!==1)||(task.purchaseCalls!==null&&(!Number.isSafeInteger(task.purchaseCalls)||task.purchaseCalls<0||task.purchaseCalls>100))||!Number.isSafeInteger(task.connectorCalls)||task.connectorCalls<0||!Number.isSafeInteger(task.actualCount)||task.actualCount<0)throw Error('Invalid stored coordinator task');
+  task.purchaseProvenance=purchaseProvenance(task.purchaseProvenance,'operator-supplied');
+ }
  return snapshot;
 }
 
@@ -107,16 +130,19 @@ export class AtomicFileCoordinatorStore implements CoordinatorStore{
   if(snapshot.access.tenant!==access.tenant||snapshot.access.collective!==access.collective||!Array.isArray(snapshot.artifacts)||snapshot.artifacts.length>MAX_ARTIFACTS||!Array.isArray(snapshot.tasks)||snapshot.tasks.length>MAX_TASKS)throw Error('Coordinator state scope or size mismatch');
   const lockPath=`${this.path}.lock`;let lock;
   try{await mkdir(dirname(this.path),{recursive:true,mode:0o700});lock=await open(lockPath,'wx',0o600);}catch(error){if((error as NodeJS.ErrnoException).code==='EEXIST')throw Error('Coordinator state is locked by another writer');throw error;}
-  let temporary:string|undefined;
+  let temporary:string|undefined,renamed=false;
   try{
    const current=await this.#read(access);if(current.revision!==expectedRevision)throw Error('Stale coordinator revision');
    const next:CoordinatorSnapshot={...structuredClone(snapshot),revision:expectedRevision+1};const json=JSON.stringify(next);
    if(Buffer.byteLength(json)>MAX_STATE_BYTES)throw Error('Coordinator state exceeds 16 MiB');
    temporary=`${this.path}.tmp-${process.pid}-${randomUUID()}`;const file=await open(temporary,'wx',0o600);
    try{await file.writeFile(json,'utf8');await file.sync();}finally{await file.close();}
-   await rename(temporary,this.path);temporary=undefined;
+   await rename(temporary,this.path);temporary=undefined;renamed=true;
    const directory=await open(dirname(this.path),'r');try{await directory.sync();}finally{await directory.close();}
    return next.revision;
+  }catch(error){
+   if(error instanceof CoordinatorPersistenceError)throw error;
+   throw new CoordinatorPersistenceError(`Coordinator state save failed (${renamed?'commit status unknown':'not committed'}): ${String(error instanceof Error?error.message:error).slice(0,200)}`,renamed?'unknown':'not_committed',{cause:error});
   }finally{
    if(temporary)await unlink(temporary).catch(()=>undefined);
    await lock.close();await unlink(lockPath).catch(()=>undefined);
@@ -134,19 +160,20 @@ export class AtomicFileCoordinatorStore implements CoordinatorStore{
 }
 
 export class SyntheticInventoryCoordinator{
- private readonly access:Access;private readonly store:CoordinatorStore;private readonly acquire:ProcedureAcquirer;private readonly validityMs:number;private readonly clock:()=>number;
- constructor(options:{access:Access;store:CoordinatorStore;acquireProcedure?:ProcedureAcquirer;validityMs?:number;clock?:()=>number}){
+ private readonly access:Access;private readonly store:CoordinatorStore;private readonly acquire:ProcedureAcquirer;private readonly validityMs:number;private readonly clock:()=>number;private readonly admitArtifact?:ArtifactAdmitter;
+ constructor(options:{access:Access;store:CoordinatorStore;acquireProcedure?:ProcedureAcquirer;validityMs?:number;clock?:()=>number;admitArtifact?:ArtifactAdmitter}){
   validAccess(options?.access);if(!options.store||typeof options.store.load!=='function'||typeof options.store.save!=='function')throw Error('Coordinator store required');
   this.access=structuredClone(options.access);this.store=options.store;this.validityMs=options.validityMs??365*24*60*60*1000;
   if(!Number.isSafeInteger(this.validityMs)||this.validityMs<1||this.validityMs>365*24*60*60*1000)throw Error('Invalid artifact validity');
   if(options.clock!==undefined&&typeof options.clock!=='function')throw Error('Invalid coordinator clock');this.clock=options.clock??Date.now;
+  if(options.admitArtifact!==undefined&&typeof options.admitArtifact!=='function')throw Error('Invalid artifact admission hook');this.admitArtifact=options.admitArtifact;
   this.acquire=options.acquireProcedure??(async request=>({origin:'reference-template',purchaseCalls:0,procedure:request.contractVersion==='v1'?inventoryProcedure(MAX_RECORDS+1):inventoryProcedureV2(MAX_RECORDS+1)}));
  }
  async revoke(capsuleDigestValue:string,reason:string):Promise<boolean>{
   if(!/^[a-f0-9]{64}$/.test(capsuleDigestValue)||typeof reason!=='string'||!reason.trim()||reason.length>300)throw Error('Invalid coordinator revocation');
   const snapshot=validateSnapshot(await this.store.load(this.access),this.access),artifact=snapshot.artifacts.find(item=>item.capsuleDigest===capsuleDigestValue);
   if(!artifact||artifact.revoked)return false;artifact.revoked=true;artifact.revocationReason=reason;
-  await this.store.save(this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});return true;
+  await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});return true;
  }
  async run(task:CoordinatorTask):Promise<CoordinatorTaskResult>{
   validTask(task);const taskId=randomUUID(),inputDigest=sha({seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,version:task.version});
@@ -159,10 +186,10 @@ export class SyntheticInventoryCoordinator{
   if(artifact?.revoked)return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'artifact-revoked',artifact.procedureDigest,0,0);
   if(artifact&&(!Number.isFinite(Date.parse(artifact.capsule.validity.expires_at))||Date.parse(artifact.capsule.validity.expires_at)<=this.clock()))return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'artifact-expired',artifact.procedureDigest,0,0);
   if(!artifact&&snapshot.artifacts.length>=MAX_ARTIFACTS)throw Error('Coordinator artifact limit reached');
-  let acquisitionCalls:0|1=0,acquisition:AcquisitionResult|undefined,purchaseCalls:number|null=0;
+  let acquisitionCalls:0|1=0,acquisition:AcquisitionResult|undefined,purchaseCalls:number|null=0,provenance:PurchaseProvenanceReference|null=artifact?.purchaseProvenance??null;
   if(!artifact){
    acquisitionCalls=1;
-   try{acquisition=await this.acquire({contractVersion:task.version,contractDigest:env.contract_digest,maximumRecords:MAX_RECORDS});validateOrigin(acquisition?.origin);purchaseCalls=purchaseEvidence(acquisition);}
+   try{acquisition=await this.acquire({contractVersion:task.version,contractDigest:env.contract_digest,maximumRecords:MAX_RECORDS});validateOrigin(acquisition?.origin);purchaseCalls=purchaseEvidence(acquisition);provenance=purchaseProvenance(acquisition.purchaseProvenance,acquisition.origin);}
    catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,undefined,0,acquisitionCalls,null,`acquisition-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`);}
   }
   const procedure=artifact?.procedure??acquisition?.procedure;if(!procedure)return this.#failed(task,snapshot,inputDigest,env.contract_digest,undefined,0,acquisitionCalls,purchaseCalls,'acquisition-failed: procedure missing');
@@ -176,10 +203,14 @@ export class SyntheticInventoryCoordinator{
   let execution:Awaited<ReturnType<typeof executeProcedure>>;
   try{execution=await executeProcedure({capsule:procedure,input:task.version==='v1'?{category:task.category}:{kind:task.category},registry:counted,limits:{maxToolCalls:MAX_RECORDS+3,maxSteps:MAX_RECORDS*6+100,maxItems:MAX_RECORDS,maxBytes:4*1024*1024,maxDepth:8}});}
   catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`runtime-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`);}
-  const output=verifyOutput(task.version,execution.result,source,task.category),verification=output.verification;
-  if(!verification.passed)return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,verification.reason??'oracle-verification-failed');
+  let output:ReturnType<typeof verifyOutput>;
+  try{output=verifyOutput(task.version,execution.result,source,task.category);}
+  catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`oracle-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`,provenance,Array.isArray(execution.result)?execution.result.length:0);}
+  const verification=output.verification;
+  if(!verification.passed)return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`checker-failed: ${verification.reason??'oracle-verification-failed'}`,provenance,verification.actualCount??0);
   if(!artifact){
-   artifact=await this.#admit({procedure,origin:acquisition!.origin,acquisitionPurchaseCalls:purchaseCalls,validityMs:this.validityMs,version:task.version,contractDigest:env.contract_digest,access:this.access,source,result:output.checkerResult,rawResult:execution.result,category:task.category,expectedCount:verification.expectedCount??0,actualCount:verification.actualCount??0});
+   try{const args={procedure,origin:acquisition!.origin,acquisitionPurchaseCalls:purchaseCalls,purchaseProvenance:provenance,validityMs:this.validityMs,version:task.version,contractDigest:env.contract_digest,access:this.access,source,result:output.checkerResult,rawResult:execution.result,category:task.category,expectedCount:verification.expectedCount??0,actualCount:verification.actualCount??0};artifact=this.admitArtifact?await this.admitArtifact(args):await this.#admit(args);}
+   catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`admission-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`,provenance,verification.actualCount??0);}
    snapshot.artifacts.push(artifact);
   }
   if(!wasReuse)memoryFor(artifact,this.access);
@@ -194,11 +225,11 @@ export class SyntheticInventoryCoordinator{
   graph.addEdge({kind:'derived_from',from:outcomeId,to:traceId});
   artifact.nodes=graph.toNodeRows();artifact.edges=graph.toEdgeRows();
   const records=execution.result as RowV1[]|RowV2[],outputDigest=sha(records);
-  const completed:StoredCoordinatorTask={taskId,contractVersion:task.version,contractDigest:env.contract_digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:wasReuse?'reused':'verified',procedureDigest:artifact.procedureDigest,capsuleDigest:artifact.capsuleDigest,inputDigest,outputDigest,actualCount:verification.actualCount??0,connectorCalls,acquisitionCalls,purchaseCalls};
-  snapshot.tasks.push(completed);const revision=await this.store.save(this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});
+  const completed:StoredCoordinatorTask={taskId,contractVersion:task.version,contractDigest:env.contract_digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:wasReuse?'reused':'verified',procedureDigest:artifact.procedureDigest,capsuleDigest:artifact.capsuleDigest,inputDigest,outputDigest,actualCount:verification.actualCount??0,connectorCalls,acquisitionCalls,purchaseCalls,purchaseProvenance:artifact.purchaseProvenance};
+  snapshot.tasks.push(completed);const revision=await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});
   return {...completed,records:structuredClone(records),origin:artifact.origin,revision};
  }
- async #admit(args:{procedure:Procedure;origin:AcquisitionOrigin;acquisitionPurchaseCalls:number|null;validityMs:number;version:ContractVersion;contractDigest:string;access:Access;source:RowV1[];result:unknown;rawResult:unknown;category:string;expectedCount:number;actualCount:number}):Promise<StoredCoordinatorArtifact>{
+ async #admit(args:{procedure:Procedure;origin:AcquisitionOrigin;acquisitionPurchaseCalls:number|null;purchaseProvenance:PurchaseProvenanceReference|null;validityMs:number;version:ContractVersion;contractDigest:string;access:Access;source:RowV1[];result:unknown;rawResult:unknown;category:string;expectedCount:number;actualCount:number}):Promise<StoredCoordinatorArtifact>{
   const {publicKey:authorPublicKey,privateKey:authorPrivateKey}=generateKeyPairSync('ed25519'),environment=environmentFor(args.version),capsuleId=randomUUID();
   const graph=new ProvenanceGraph(args.access.tenant),sourceId=`source:inventory-contract-${args.contractDigest}`,traceId=`trace:acquisition-${randomUUID()}`;
   graph.addNode({id:sourceId,kind:'source',operator:'single-operator',taskFamily:'synthetic-inventory'});
@@ -211,14 +242,17 @@ export class SyntheticInventoryCoordinator{
   const memory=new CollectiveMemory({keys:new Map([['coordinator-author',authorPublicKey]]),checkerKeys:new Map([[checked.attestation.checker_id,checkerPublicKey]]),mode:'synthetic'});memory.publish(capsule,checked.attestation);
   graph.addNode({kind:'capsule',capsuleId,version:1,operator:'single-operator',taskFamily:'synthetic-inventory',environment:{domain:'inventory',contract_version:args.version,contract_digest:args.contractDigest},applicability:{domain:'inventory',read_write_class:'read-only'},validity:{expires_at:capsule.validity.expires_at}});
   graph.addEdge({kind:'derived_from',from:{capsuleId,version:1},to:traceId});
-  return {contractVersion:args.version,contractDigest:args.contractDigest,procedure:args.procedure,procedureDigest:sha(args.procedure),origin:args.origin,acquisitionPurchaseCalls:args.acquisitionPurchaseCalls,capsule,capsuleDigest:capsuleDigest(capsule),attestation:checked.attestation,authorPublicKey:authorPublicKey.export({type:'spki',format:'pem'}).toString(),checkerPublicKey:checkerPublicKey.export({type:'spki',format:'pem'}).toString(),verification:{passed:true,expectedCount:args.expectedCount,actualCount:args.actualCount,resultDigest:sha(args.rawResult),checkerResultDigest:sha(args.result),oracle:args.version==='v1'?'verifyInventoryResult':'verifyV2Result',checkerView:args.version==='v1'?'native-v1':'v2-normalized-to-v1'},nodes:graph.toNodeRows(),edges:graph.toEdgeRows()};
+  return {contractVersion:args.version,contractDigest:args.contractDigest,procedure:args.procedure,procedureDigest:sha(args.procedure),origin:args.origin,acquisitionPurchaseCalls:args.acquisitionPurchaseCalls,purchaseProvenance:args.purchaseProvenance,capsule,capsuleDigest:capsuleDigest(capsule),attestation:checked.attestation,authorPublicKey:authorPublicKey.export({type:'spki',format:'pem'}).toString(),checkerPublicKey:checkerPublicKey.export({type:'spki',format:'pem'}).toString(),verification:{passed:true,expectedCount:args.expectedCount,actualCount:args.actualCount,resultDigest:sha(args.rawResult),checkerResultDigest:sha(args.result),oracle:args.version==='v1'?'verifyInventoryResult':'verifyV2Result',checkerView:args.version==='v1'?'native-v1':'v2-normalized-to-v1'},nodes:graph.toNodeRows(),edges:graph.toEdgeRows()};
  }
  async #refusal(task:CoordinatorTask,snapshot:CoordinatorSnapshot,inputDigest:string,digest:string,reason:string,procedureDigest?:string,acquisitionCalls:0|1=0,purchaseCalls:number|null=0):Promise<CoordinatorTaskResult>{
-  const refused:StoredCoordinatorTask={taskId:randomUUID(),contractVersion:task.version,contractDigest:digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:'refused',inputDigest,actualCount:0,connectorCalls:0,acquisitionCalls,purchaseCalls,reason,...(procedureDigest?{procedureDigest}:{})};
-  snapshot.tasks.push(refused);const revision=await this.store.save(this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});return {...refused,records:[],revision};
+  const artifact=snapshot.artifacts.find(item=>item.capsuleDigest===task.reuseCapsuleDigest)||snapshot.artifacts.find(item=>item.contractDigest===digest);
+  const refused:StoredCoordinatorTask={taskId:randomUUID(),contractVersion:task.version,contractDigest:digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:'refused',inputDigest,actualCount:0,connectorCalls:0,acquisitionCalls,purchaseCalls,purchaseProvenance:artifact?.purchaseProvenance??null,reason,...(procedureDigest?{procedureDigest}:{})};
+  snapshot.tasks.push(refused);const revision=await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});return {...refused,records:[],revision};
  }
- async #failed(task:CoordinatorTask,snapshot:CoordinatorSnapshot,inputDigest:string,digest:string,procedureDigest:string|undefined,connectorCalls:number,acquisitionCalls:0|1,purchaseCalls:number|null,reason:string):Promise<CoordinatorTaskResult>{
-  const failed:StoredCoordinatorTask={taskId:randomUUID(),contractVersion:task.version,contractDigest:digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:'failed',inputDigest,procedureDigest,actualCount:0,connectorCalls,acquisitionCalls,purchaseCalls,reason};
-  snapshot.tasks.push(failed);const revision=await this.store.save(this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});return {...failed,records:[],revision};
+ async #failed(task:CoordinatorTask,snapshot:CoordinatorSnapshot,inputDigest:string,digest:string,procedureDigest:string|undefined,connectorCalls:number,acquisitionCalls:0|1,purchaseCalls:number|null,reason:string,provenance:PurchaseProvenanceReference|null=null,actualCount=0):Promise<CoordinatorTaskResult>{
+  reason=reason.slice(0,256);
+  const failureCode=reason.startsWith('acquisition-failed:')?'acquisition_failed':reason.startsWith('procedure-invalid:')?'procedure_invalid':reason.startsWith('runtime-failed:')?'runtime_failed':reason.startsWith('oracle-failed:')?'oracle_failed':reason.startsWith('admission-failed:')?'admission_failed':'checker_failed';
+  const failed:StoredCoordinatorTask={taskId:randomUUID(),contractVersion:task.version,contractDigest:digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:'failed',inputDigest,procedureDigest,actualCount,connectorCalls,acquisitionCalls,purchaseCalls,purchaseProvenance:provenance,failureCode,reason};
+  snapshot.tasks.push(failed);const revision=await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});return {...failed,records:[],revision};
  }
 }
