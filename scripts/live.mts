@@ -1,6 +1,8 @@
 import {resolve,join} from 'node:path';
-import {writeFile} from 'node:fs/promises';
-import {PurchaseJournal} from '../src/purchase.mts';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {PostgresPurchaseJournal} from '../src/purchase-postgres.mts';
+import {createConfiguredPurchaseJournal} from '../src/purchase-factory.mts';
+import type {PurchaseOperation} from '../src/purchase.mts';
 import {publicAcquisitionMessage,parseProposal} from '../src/proposal.mts';
 import {runDemo} from '../src/demo.mts';
 import {createHash} from 'node:crypto';
@@ -9,9 +11,13 @@ const [action,id,directoryArg,totalArg,requestArg]=process.argv.slice(2);
 if(!['request','reconcile','evaluate'].includes(action)||!id||!directoryArg||!totalArg)throw Error('Usage: node scripts/live.mts request|reconcile|evaluate ID JOURNAL_DIR TOTAL_MICRO_USDC [REQUEST_MICRO_USDC]');
 if(['__proto__','constructor','prototype'].includes(id)||!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw Error('Invalid operation id');
 const directory=resolve(directoryArg);
-const journal=new PurchaseJournal({directory,totalMicroUsdc:Number(totalArg),apiKey:process.env.TELEGRAPH_API_KEY});
+await mkdir(directory,{recursive:true,mode:0o700});
+const apiKey=process.env.TELEGRAPH_API_KEY;
+const journal=createConfiguredPurchaseJournal({directory,totalMicroUsdc:Number(totalArg),apiKey});
 const message=publicAcquisitionMessage();
-const operation=action==='request'?await journal.perform({id,message,maxMicroUsdc:Number(requestArg)}):action==='reconcile'?await journal.reconcile(id):await journal.inspect(id);
+let operation:PurchaseOperation;
+try{operation=action==='request'?await journal.perform({id,message,maxMicroUsdc:Number(requestArg)}):action==='reconcile'?await journal.reconcile(id):await journal.inspect(id);}
+finally{if(journal instanceof PostgresPurchaseJournal)await journal.close();}
 console.log(JSON.stringify({id:operation.id,state:operation.state,jobId:operation.jobId??null,http_status:operation.http_status??null}));
 if(operation.state==='delivered'&&operation.response?.status==='complete') {
  const providerEvidence={operation_id:id,job_id:operation.jobId??null,request_hash:operation.requestHash,reported_cost_usd:operation.response.costUsd??null,source:'Telegraph API',settlement:'unverified'};

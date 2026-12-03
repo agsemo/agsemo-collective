@@ -1,6 +1,7 @@
 import {writeFile,realpath} from 'node:fs/promises';
 import {basename,dirname,isAbsolute,join,relative,resolve,sep} from 'node:path';
-import {PurchaseJournal} from '../src/purchase.mts';
+import {PostgresPurchaseJournal} from '../src/purchase-postgres.mts';
+import {createConfiguredPurchaseJournal} from '../src/purchase-factory.mts';
 import {buildPurchaseEvidence} from '../src/purchase-evidence.mts';
 
 const usage='Usage: node scripts/export-purchase.mts ID JOURNAL_DIR OUTPUT_FILE [NETWORK_LABEL]';
@@ -30,16 +31,18 @@ async function main(args:string[]):Promise<void> {
  const offset=relative(journalReal,outputReal);
  const outside=offset==='..'||offset.startsWith('..'+sep)||isAbsolute(offset);
  if(offset===''||!outside)throw Error('Refusing to write inside the journal directory');
- // Export only reads the journal. The constructor requires a positive total, which is never used here,
- // and no API key is passed, so TELEGRAPH_API_KEY is ignored and no network call is possible.
- const journal=new PurchaseJournal({directory:journalDir,totalMicroUsdc:1});
- const operation=await journal.inspect(id);
- const evidence=buildPurchaseEvidence(operation,networkLabel===undefined?{}:{networkLabel});
- const text=`${JSON.stringify(evidence,null,2)}\n`;
- // buildPurchaseEvidence performs the allowlist and context-aware secret scan,
- // including the narrow receipt-hash exception for validated provider receipts.
- await writeFile(output,text,{flag:'wx',mode:0o600});
- console.log(JSON.stringify({operation_id:evidence.operation_id,answer_sha256:evidence.answer_sha256,output}));
+ if(process.env.PURCHASE_DATABASE_URL&&!process.env.PURCHASE_BUDGET_MICRO_USDC)throw Error('PURCHASE_BUDGET_MICRO_USDC required in PostgreSQL mode');
+ // Inspection is read-only. No API key is passed, so no provider call is possible.
+ const journal=createConfiguredPurchaseJournal({directory:journalDir,totalMicroUsdc:Number(process.env.PURCHASE_BUDGET_MICRO_USDC??'1')});
+ try{
+  const operation=await journal.inspect(id);
+  const evidence=buildPurchaseEvidence(operation,networkLabel===undefined?{}:{networkLabel});
+  const text=`${JSON.stringify(evidence,null,2)}\n`;
+  // buildPurchaseEvidence performs the allowlist and context-aware secret scan,
+  // including the narrow receipt-hash exception for validated provider receipts.
+  await writeFile(output,text,{flag:'wx',mode:0o600});
+  console.log(JSON.stringify({operation_id:evidence.operation_id,answer_sha256:evidence.answer_sha256,output}));
+ }finally{if(journal instanceof PostgresPurchaseJournal)await journal.close();}
 }
 
 try {await main(process.argv.slice(2));}

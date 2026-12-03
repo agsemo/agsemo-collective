@@ -2,7 +2,8 @@ import { access, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { decideAutonomousAction, purchaseAndReconcile, runAutonomousTask, AUTONOMOUS_SCHEMA_VERSION } from '../src/autonomous.mts';
 import { flatAcquisitionMessage, parseFlatProcedure } from '../src/flat-procedure.mts';
-import { PurchaseJournal } from '../src/purchase.mts';
+import { PostgresPurchaseJournal } from '../src/purchase-postgres.mts';
+import { createConfiguredPurchaseJournal } from '../src/purchase-factory.mts';
 import { parseProposal, publicAcquisitionMessage } from '../src/proposal.mts';
 
 const USAGE = 'Usage: node scripts/autonomous.mts run ID JOURNAL_DIR TOTAL_MICRO_USDC REQUEST_MICRO_USDC [--format=flat|json] [--network=testnet] [--confirm-spend]';
@@ -65,7 +66,8 @@ async function main(): Promise<void> {
   const apiKey = process.env.TELEGRAPH_API_KEY;
   if (!apiKey) throw Error('TELEGRAPH_API_KEY required');
 
-  const journal = new PurchaseJournal({ directory, totalMicroUsdc: total, apiKey });
+  const journal = createConfiguredPurchaseJournal({ directory, totalMicroUsdc: total, apiKey });
+  try {
   const report = await runAutonomousTask({
     operationId: id,
     message,
@@ -83,6 +85,9 @@ async function main(): Promise<void> {
   await writeFile(reportFile, JSON.stringify(report, null, 2), { mode: 0o600, flag: 'wx' });
   console.log(JSON.stringify({ outcome: report.outcome, operation_id: id, purchase_attempts: report.purchase_attempts, report_file: reportFile }));
   process.exitCode = report.outcome === 'purchased_procedure_used' ? 0 : 1;
+  } finally {
+    if (journal instanceof PostgresPurchaseJournal) await journal.close();
+  }
 }
 
 try {

@@ -449,3 +449,21 @@ These are provider-reported identifiers, not independently authenticated identit
 Missing fields remain null, historical journal entries and exports are not rewritten
 `raw_response_sha256` hashes the actual response text when available; JSON-only injected transports instead record `serialization_sha256`, leaving the raw digest null
 The exporter omits arbitrary payloads, URLs, credentials and wallet addresses, allowing an exact receipt hash only in the validated receipt field
+
+## Shared purchase ownership
+
+The default file journal is for one controlled operator with one durable journal directory
+Before running concurrent instances, apply migration `009_purchase_ledger.sql` and set `PURCHASE_DATABASE_URL` and `PURCHASE_ACCOUNT_ID` together on every purchase CLI
+Use the same account identifier and total micro-USDC budget for every worker spending the same provider account, including workers using different API keys
+This mapping is operator configuration, not automatic provider-account discovery
+
+The autonomous and live CLIs use the shared factory for purchase and reconciliation
+Accounting refresh and read-only export also select this backend; set `PURCHASE_BUDGET_MICRO_USDC` to the same configured total for those commands
+Provider API keys remain outside the database, and export never passes an API key to the journal
+Use an application database role with only the required table access, not an administrative role
+
+A committed reservation fences the single POST before network dispatch, including across competing processes and ambiguous replies
+Unknown operations never retry POST, reservations remain held conservatively even after delivery
+No automatic settlement-based release is implemented; reported cost alone cannot replenish spendable budget
+An above-cap cost or disagreement between non-null cost observations freezes further account dispatch and preserves append-only observations for operator review
+This does not establish provider exactly-once behavior or authorize automatic recovery from an unknown external effect

@@ -29,15 +29,16 @@ export interface AccountingSupplement {
  observed_at:string;
  operation_id:string;
  request_hash:string;
- job_id:string;
+ job_id:string|null;
  reserved_micro_usdc:number;
  job_status:JobResponse['status'];
  reported_cost_usd:number|null;
  cost_above_reserved_cap:boolean;
- incident:'reported_cost_exceeds_reserved_cap'|null;
+ cost_disagreement?:boolean;
+ incident:'reported_cost_exceeds_reserved_cap'|'reported_cost_disagrees_with_prior_observation'|null;
  accounting_state:'provider_reported'|'unknown';
  settlement:'unverified';
- source:'authenticated_job_get';
+ source:'authenticated_job_get'|'provider_post_response';
 }
 type JournalState=Record<string,PurchaseOperation>;
 function assertOperationId(id:string):void {if(['__proto__','constructor','prototype'].includes(id)||!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw Error('Invalid operation id');}
