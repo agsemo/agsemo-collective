@@ -73,4 +73,6 @@ Model generation costs, hosted service costs and total cost comparisons are unkn
 
 See [DEVELOP.md](DEVELOP.md) for developer checks, optional operator configuration, experiments and viewer deployment
 
-The [frozen three-family model comparison](experiments/issue-6/README.md) includes the exact source snapshot and an offline reconstruction command, inference results are reported separately from the supplied-procedure and scripted benchmarks
+The [frozen three-family model comparison](experiments/issue-6/README.md) includes the exact source snapshot and an offline reconstruction command
+
+[Completed results, chart and raw responses](experiments/issue-6/results/20261203/README.md) cover 30 task sets and 90 model responses. The supplied-DSL arm received a complete validated procedure; this comparison does not isolate a verification or retrieval effect and does not establish monetary savings. These results remain separate from the recorded purchase and scripted benchmarks.
