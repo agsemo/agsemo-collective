@@ -113,7 +113,6 @@ Start at 1.0.0-alpha.0 and increment N by one for each release
 Before a later release, update package.json and package-lock.json with `npm version 1.0.0-alpha.1 --no-git-tag-version`, commit and push that change, then tag the same version
 The workflow rejects a tag whose version differs from package.json
 GitHub Actions tests and deploys only the viewer when the release tag is pushed
-GitHub Pages has a separate, optional manual workflow at `.github/workflows/viewer-pages.yml`; it is not part of Firebase releases
 
 To roll back, restore the desired viewer changes on main, increment the alpha version, commit and push, then create the matching new tag
 Do not tag an old package version with a new release number, the workflow rejects that mismatch
@@ -433,14 +432,6 @@ Both task CLIs emit a versioned JSONL failure receipt to stderr and exit 1 for f
 A failed state write must not erase the original failure stage: `failure_stage` retains it and `diagnostic_persistence_stage` identifies the subsequent write failure. `commit_state: unknown` means the operator must inspect state before retrying; it does not authorize another purchase. A persisted failed/refused result can still appear on stdout, so inspect its status and exit code.
 
 The log is an operator-controlled destination, not an automatic fallback store. Choose a separate functioning filesystem if testing a state-disk outage. Without redirection or a working log sink, a stderr receipt is observable but not durably retained. Process termination, a broken stderr sink and total storage failure cannot guarantee a retained receipt. The temporary paths above are for local review; use a retained location for long-term evidence.
-
-## Optional GitHub Pages viewer
-
-The [Pages workflow](.github/workflows/viewer-pages.yml) runs only when manually started from `main`
-Select GitHub Actions as the repository publishing source
-It builds and stages the static viewer only
-Pages does not inherit Firebase's HTTP response headers; the staged HTML still includes its browser policy and no-referrer metadata
-This optional deployment is separate from the Firebase release workflow
 
 ## Reported purchase attribution
 
