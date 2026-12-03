@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Inspect a recorded testnet-purchased procedure used on synthetic data. Cost is unknown, settlement unverified, agents share one operator">
+  <meta name="description" content="Inspect a procedure acquired through the Telegraph API, checked and reused on synthetic data. Cost is unknown, settlement unverified, agents share one operator">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="agsemo collective">
-  <meta property="og:title" content="Recorded procedure purchase · agsemo collective">
-  <meta property="og:description" content="Inspect a recorded testnet-purchased procedure used on synthetic data. Cost is unknown and settlement unverified">
+  <meta property="og:title" content="Recorded procedure acquisition · agsemo collective">
+  <meta property="og:description" content="Inspect a procedure acquired through the Telegraph API, checked and reused on synthetic data. Cost is unknown and settlement unverified">
   <meta property="og:url" content="https://agsemo-collective.web.app/">
   <meta property="og:image" content="https://agsemo-collective.web.app/social-preview.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Illustration of agent A receiving a procedure, a check of its conditions and evidence, then agent B reusing it on different data">
+  <meta property="og:image:alt" content="Diagram of the recorded run: the Telegraph API reported delivery of one procedure, agent A matched 7 of 7 records, local checks passed, agent B matched 15 of 15 on different data, and agent C was refused under contract v2">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Recorded procedure purchase · agsemo collective">
-  <meta name="twitter:description" content="Inspect a recorded testnet-purchased procedure used on synthetic data. Cost is unknown and settlement unverified">
+  <meta name="twitter:title" content="Recorded procedure acquisition · agsemo collective">
+  <meta name="twitter:description" content="Inspect a procedure acquired through the Telegraph API, checked and reused on synthetic data. Cost is unknown and settlement unverified">
   <meta name="twitter:image" content="https://agsemo-collective.web.app/social-preview.png">
-  <meta name="twitter:image:alt" content="Illustration of agent A receiving a procedure, a check of its conditions and evidence, then agent B reusing it on different data">
-  <title>Recorded purchase evidence · agsemo collective</title>
+  <meta name="twitter:image:alt" content="Diagram of the recorded run: the Telegraph API reported delivery of one procedure, agent A matched 7 of 7 records, local checks passed, agent B matched 15 of 15 on different data, and agent C was refused under contract v2">
+  <title>Recorded acquisition evidence · agsemo collective</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -34,9 +34,9 @@
   </header>
   <section class="intro" id="intro" aria-labelledby="intro-title">
     <div class="intro-content">
-      <p class="eyebrow">Recorded testnet purchase · synthetic execution</p>
-      <h1 id="intro-title">A procedure bought once, checked, then reused by the next agent</h1>
-      <p id="intro-copy" class="intro-copy">This run bought one procedure through the Telegraph API. Agent A returned 7 of 7 expected records, agent B reused it on different data and returned 15 of 15, and agent C was refused under contract v2</p>
+      <p class="eyebrow">Recorded acquisition · synthetic execution</p>
+      <h1 id="intro-title">A procedure acquired through Telegraph, checked, then reused by a second agent</h1>
+      <p id="intro-copy" class="intro-copy">The Telegraph API reported delivery of one procedure. The collective checked it on agent A (7 of 7 expected records), reused it for agent B on different synthetic data (15 of 15) and refused it to agent C under contract v2.</p>
       <div class="entry-actions">
         <button id="open-recorded" type="button">Inspect the recorded run<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button>
         <button id="run" type="button" hidden disabled>Run scenario</button>
@@ -44,14 +44,14 @@
         <a class="btn btn-quiet" href="https://www.youtube.com/watch?v=kXWR_P3cEeA" target="_blank" rel="noopener noreferrer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 20 12 6 21z"/></svg>Watch the demo</a>
       </div>
       <p id="run-help" class="helper" hidden>Runs a synthetic A → B → C scenario with built-in procedures, no API key or payment needed</p>
-      <p id="mode-notice" class="helper"><span id="mode-notice-text">Synthetic data, with A, B and C run as software roles by one team. The testnet label is operator-supplied, cost is unknown, settlement is unverified and no baseline was measured. The video shows an earlier scripted scene, not this saved run, and this page makes no network request.</span> <button id="show-limits" class="link-button" type="button">What this report does not establish</button></p>
+      <p id="mode-notice" class="helper"><span id="mode-notice-text">Synthetic data, with A, B and C run as software roles by one team. The testnet label is operator-supplied, cost is unknown, settlement is unverified and no baseline was measured. The video was recorded on an earlier revision: its scripted scenes use different figures, and only its Telegraph scene refers to this acquisition. This page makes no network request after it loads.</span> <button id="show-limits" class="link-button" type="button">What this report does not establish</button></p>
     </div>
     <div class="relay" id="relay">
       <div class="relay-head">
-        <span class="relay-caption"><span id="relay-run">collective-live-4</span> · <span id="relay-created">2026-12-01 21:59:08 UTC</span></span>
-        <button id="relay-replay" class="btn-ghost" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Replay</button>
+        <span class="relay-caption"><span id="relay-run">collective-live-4</span><span class="relay-sep"> · </span><span id="relay-created">2026-12-01 21:59:08 UTC</span></span>
+        <button id="relay-replay" class="btn-ghost" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Replay animation</button>
       </div>
-      <div class="relay-diagram" role="img" aria-label="Relay of the recorded run: the Telegraph API reported delivery of one procedure, agent A returned 7 of 7 expected records, local checks passed, agent B returned 15 of 15 on different data, and agent C was refused under contract v2 with nothing executed">
+      <div class="relay-diagram" role="img" aria-label="Relay of the recorded run: the Telegraph API reported delivery of one procedure, agent A returned 7 of 7 expected records, local checks passed, agent B returned 15 of 15 on different synthetic data, and agent C was refused under contract v2 with nothing executed">
         <div class="relay-row">
           <div class="relay-node">
             <span class="relay-mark n1"><svg class="icon icon-20" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span>

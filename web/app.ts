@@ -270,11 +270,13 @@ function isIdentifier(value: string): boolean {
 
 function renderTask(task: TaskEntry, index: number): HTMLElement {
   const [outcomeLabel, outcomeTone] = OUTCOME[task.outcome.status];
+  // A provider acquisition only reports delivery; "succeeded" would read as a settled purchase.
+  const statusLabel = task.task_id.endsWith('-acquisition') && task.outcome.status === 'succeeded' ? 'delivered' : outcomeLabel.toLowerCase();
   const card = h('article', `card outcome-${task.outcome.status}`);
   card.append(
     h('header', 'card-head', [
       h('h3', undefined, [h('span', 'task-agent', task.agent.length <= 2 ? `Agent ${task.agent}` : task.agent), ` ${task.title}`]),
-      h('span', `task-status tone-${outcomeTone}`, [h('span', 'sr-only', 'Decision and outcome: '), `${task.decision} · ${outcomeLabel.toLowerCase()}`]),
+      h('span', `task-status tone-${outcomeTone}`, [h('span', 'sr-only', 'Decision and outcome: '), `${task.decision} · ${statusLabel}`]),
     ]),
     h('p', 'task-summary', task.outcome.summary),
   );
@@ -876,7 +878,7 @@ function updateRunAvailability(): void {
   } else {
     const local = deploymentMode() === 'local';
     const noticeText = document.getElementById('mode-notice-text');
-    if (noticeText) noticeText.textContent = 'The viewer opens reports on your device and makes no network request.';
+    if (noticeText) noticeText.textContent = 'The viewer opens reports on your device and makes no network request after it loads.';
     const eyebrow = document.querySelector<HTMLElement>('.intro .eyebrow');
     const title = document.getElementById('intro-title');
     const copy = document.getElementById('intro-copy');
