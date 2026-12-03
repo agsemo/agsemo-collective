@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import type {PurchaseOperation} from './purchase.mts';
+import {normalizeJobAttribution,type JobAttribution,type PurchaseOperation} from './purchase.mts';
 
 // Each category is reported by name only, so a refusal never echoes the matched value
 const SECRET_PATTERNS:ReadonlyArray<readonly [category:string,pattern:RegExp]>=[
@@ -29,6 +29,7 @@ export interface PurchaseEvidence {
  network_label_source:'operator_supplied'|null;
  answer:string|null;
  answer_sha256:string|null;
+ provider_attribution?:JobAttribution;
  limitations:string[];
 }
 
@@ -46,6 +47,7 @@ export function buildPurchaseEvidence(operation:PurchaseOperation,options:{netwo
  const response=operation.response;
  const answer=typeof response?.answer==='string'?response.answer:null;
  const reportedCost=typeof response?.costUsd==='number'&&Number.isFinite(response.costUsd)?response.costUsd:null;
+ const attribution=normalizeJobAttribution(response?.attribution);
  if(answer!==null)assertNoSecrets(answer);
  const evidence:PurchaseEvidence={
   schema_version:1,
@@ -64,14 +66,20 @@ export function buildPurchaseEvidence(operation:PurchaseOperation,options:{netwo
   network_label_source:networkLabel===undefined?null:'operator_supplied',
   answer,
   answer_sha256:answer===null?null:createHash('sha256').update(answer,'utf8').digest('hex'),
+  ...(attribution?{provider_attribution:attribution}:{}),
   limitations:[
    'Derived from a local purchase journal entry, not a provider receipt.',
    'Does not prove that settlement occurred; settlement is unverified.',
    'Does not prove that the answer was used or executed.',
    'cap_micro_usdc is the reserved budget cap, not an observed cost.',
    'reported_cost_usd is the provider-reported value; null means unknown, not zero.',
+   ...(attribution?['Provider attribution fields are reported identifiers only; they do not prove provider identity or settlement.']:[]),
   ],
  };
- assertNoSecrets(JSON.stringify(evidence));
+ // Exact 32-byte receipt hashes are allowed only after the receipt_hash field validator accepted them.
+ const secretScanEvidence=evidence.provider_attribution?{
+  ...evidence,provider_attribution:{...evidence.provider_attribution,reported_receipt_ids:null},
+ }:evidence;
+ assertNoSecrets(JSON.stringify(secretScanEvidence));
  return evidence;
 }

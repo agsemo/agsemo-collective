@@ -1,7 +1,7 @@
 import {writeFile,realpath} from 'node:fs/promises';
 import {basename,dirname,isAbsolute,join,relative,resolve,sep} from 'node:path';
 import {PurchaseJournal} from '../src/purchase.mts';
-import {assertNoSecrets,buildPurchaseEvidence} from '../src/purchase-evidence.mts';
+import {buildPurchaseEvidence} from '../src/purchase-evidence.mts';
 
 const usage='Usage: node scripts/export-purchase.mts ID JOURNAL_DIR OUTPUT_FILE [NETWORK_LABEL]';
 
@@ -36,7 +36,8 @@ async function main(args:string[]):Promise<void> {
  const operation=await journal.inspect(id);
  const evidence=buildPurchaseEvidence(operation,networkLabel===undefined?{}:{networkLabel});
  const text=`${JSON.stringify(evidence,null,2)}\n`;
- assertNoSecrets(text);
+ // buildPurchaseEvidence performs the allowlist and context-aware secret scan,
+ // including the narrow receipt-hash exception for validated provider receipts.
  await writeFile(output,text,{flag:'wx',mode:0o600});
  console.log(JSON.stringify({operation_id:evidence.operation_id,answer_sha256:evidence.answer_sha256,output}));
 }

@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import type {PurchaseOperation} from '../src/purchase.mts';
+import {normalizeJobResponse} from '../src/purchase.mts';
 import {assertNoSecrets,buildPurchaseEvidence} from '../src/purchase-evidence.mts';
 import {inventoryProcedure} from '../src/runtime.mts';
 
@@ -104,6 +105,23 @@ test('ordinary procedure JSON and SHA-256 hashes are allowed',()=>{
  assert.equal(evidence.answer,procedure);assert.equal(evidence.request_hash,'a'.repeat(64));
 });
 
+test('exports versioned provider attribution as a bounded supplement while keeping claims separate',()=>{
+ const observedAt='2026-12-03T20:50:00.000Z';
+ const receiptHash='0x'+'ab'.repeat(32),wallet='0x'+'cd'.repeat(20);
+ const raw=JSON.stringify({status:'complete',jobId:'job-1',conversationId:'conv-1',messageId:'msg-1',answer:'{}',costUsd:0.00042,
+  sources:[{id:'src-1',providerId:'provider-1',receipt_hash:receiptHash,receiptHash:'receipt-1',walletAddress:wallet,url:'https://private.example'}],account:'acct-secret',apiKey:'key-secret'});
+ const response=normalizeJobResponse(JSON.parse(raw),{endpoint:'POST /agent/chat',observedAt,rawResponse:raw});
+ const evidence=buildPurchaseEvidence({...operation('{}'),response} as PurchaseOperation);
+ assert.deepEqual(evidence.provider_attribution,{
+  schema_version:1,endpoint:'POST /agent/chat',observed_at:observedAt,raw_response_sha256:sha256(raw),serialization_sha256:null,
+  conversation_id:'conv-1',message_id:'msg-1',source_ids:['src-1'],reported_provider_ids:['provider-1'],reported_receipt_ids:['receipt-1','0x'+'ab'.repeat(32)],
+ });
+ assert.equal(evidence.reported_cost_usd,0.00042);assert.equal(evidence.settlement,'unverified');
+ const serialized=JSON.stringify(evidence);
+ for(const omitted of ['private.example','acct-secret','apiKey','key-secret',wallet])assert.ok(!serialized.includes(omitted));
+ assert.ok(evidence.limitations.some(item=>item.includes('do not prove provider identity or settlement')));
+});
+
 test('network label is never inferred and invalid labels are refused',()=>{
  const none=buildPurchaseEvidence(operation('{}'));
  assert.equal(none.network_label,null);assert.equal(none.network_label_source,null);
@@ -159,6 +177,25 @@ test('CLI success leaves the journal bytes unchanged, writes 0600 output and mak
  }finally{await rm(root,{recursive:true,force:true});}
 });
 
+test('CLI exports an allowlisted 32-byte receipt hash without relaxing other secret checks',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'collective-export-receipt-'));
+ const receiptHash='0x'+'ef'.repeat(32),wallet='0x'+'ab'.repeat(20);
+ try {
+  const journalDir=join(root,'journal');await mkdir(journalDir);
+  const value=JSON.parse(await writeJournal(journalDir,'{}')) as Record<string,any>;
+  value['op-1'].response.attribution={schema_version:1,endpoint:'GET /agent/jobs/{jobId}',observed_at:'2026-12-03T20:50:00.000Z',
+   raw_response_sha256:null,serialization_sha256:'a'.repeat(64),conversation_id:null,message_id:null,source_ids:null,reported_provider_ids:null,reported_receipt_ids:[receiptHash]};
+  value['op-1'].response.walletAddress=wallet;
+  await writeFile(join(journalDir,'operations.json'),JSON.stringify(value));
+  const output=join(root,'receipt-evidence.json');
+  const result=await runCli(['op-1',journalDir,output]);
+  assert.equal(result.code,0,result.stderr);
+  const written=await readFile(output,'utf8'),evidence=JSON.parse(written);
+  assert.deepEqual(evidence.provider_attribution.reported_receipt_ids,[receiptHash]);
+  assert.ok(!written.includes(wallet));
+ }finally{await rm(root,{recursive:true,force:true});}
+});
+
 test('CLI refuses to overwrite an existing output file',async()=>{
  const root=await mkdtemp(join(tmpdir(),'collective-export-'));
  try {
@@ -204,5 +241,9 @@ test('CLI reports errors briefly and exits 1 without secret values',async()=>{
   const badLabel=await runCli(['op-1',journalDir,join(root,'b.json'),'bad@label'],{TELEGRAPH_API_KEY:fakeKey});
   assert.equal(badLabel.code,1);assert.ok(!badLabel.stderr.includes(fakeKey));
   await assert.rejects(access(join(root,'b.json')));
+  await writeJournal(journalDir,fakeKey);
+  const secretAnswer=await runCli(['op-1',journalDir,join(root,'secret.json')]);
+  assert.equal(secretAnswer.code,1);assert.match(secretAnswer.stderr,/secret category telegraph_api_key/);
+  assert.ok(!secretAnswer.stderr.includes(fakeKey));await assert.rejects(access(join(root,'secret.json')));
  }finally{await rm(root,{recursive:true,force:true});}
 });

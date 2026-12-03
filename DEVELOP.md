@@ -441,3 +441,11 @@ Select GitHub Actions as the repository publishing source
 It builds and stages the static viewer only
 Pages does not inherit Firebase's HTTP response headers; the staged HTML still includes its browser policy and no-referrer metadata
 This optional deployment is separate from the Firebase release workflow
+
+## Reported purchase attribution
+
+New journal observations retain a bounded attribution record alongside the normalized answer: endpoint, observation time, response digest and available conversation, message, source, provider and receipt identifiers
+These are provider-reported identifiers, not independently authenticated identity or settlement
+Missing fields remain null, historical journal entries and exports are not rewritten
+`raw_response_sha256` hashes the actual response text when available; JSON-only injected transports instead record `serialization_sha256`, leaving the raw digest null
+The exporter omits arbitrary payloads, URLs, credentials and wallet addresses, allowing an exact receipt hash only in the validated receipt field

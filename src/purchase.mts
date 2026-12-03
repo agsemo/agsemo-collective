@@ -6,7 +6,22 @@ import {createHash,randomUUID} from 'node:crypto';
 const BASE='https://backend.telegraphprotocol.com';
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
 
-export interface JobResponse {status:'running'|'complete'|'partial'|'failed'|'unsupported';jobId?:string;answer?:string;costUsd?:number|null;reason?:string|null}
+export type JobResponseEndpoint='POST /agent/chat'|'GET /agent/jobs/{jobId}';
+export interface JobAttribution {
+ schema_version:1;
+ endpoint:JobResponseEndpoint;
+ observed_at:string;
+ // Hash of exact response text only; null when the fetch adapter exposes parsed JSON alone.
+ raw_response_sha256:string|null;
+ // Hash of JSON.stringify(parsedResponse), set only when exact raw text is unavailable.
+ serialization_sha256:string|null;
+ conversation_id:string|null;
+ message_id:string|null;
+ source_ids:string[]|null;
+ reported_provider_ids:string[]|null;
+ reported_receipt_ids:string[]|null;
+}
+export interface JobResponse {status:'running'|'complete'|'partial'|'failed'|'unsupported';jobId?:string;answer?:string;costUsd?:number|null;reason?:string|null;attribution?:JobAttribution}
 export interface PurchaseOperation {id:string;requestHash:string;reserved:number;state:'unknown'|'running'|'delivered';created_at:string;http_status?:number;jobId?:string;response?:JobResponse}
 export interface AccountingSupplement {
  schema_version:1;
@@ -26,15 +41,74 @@ export interface AccountingSupplement {
 }
 type JournalState=Record<string,PurchaseOperation>;
 function assertOperationId(id:string):void {if(['__proto__','constructor','prototype'].includes(id)||!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw Error('Invalid operation id');}
-function parseJob(value:unknown,expectedJobId?:string):JobResponse {
+export interface JobResponseNormalizationContext {
+ endpoint:JobResponseEndpoint;
+ expectedJobId?:string;
+ observedAt?:string;
+ rawResponse?:string;
+}
+const IDENTIFIER=/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+const MAX_ATTRIBUTION_ITEMS=16;
+const CREDENTIAL_LIKE_PREFIX=/^(?:anjoman|tgk|bearer|token|secret|api[_-]?key|authorization|auth|access[_-]?token)/i;
+function safeIdentifier(value:unknown,allowReceiptHash=false):string|null {
+ if(typeof value==='number'&&Number.isSafeInteger(value)&&value>=0)value=String(value);
+ if(typeof value==='string'&&allowReceiptHash&&/^0x[0-9a-f]{64}$/i.test(value))return value;
+ if(typeof value!=='string'||!IDENTIFIER.test(value)||CREDENTIAL_LIKE_PREFIX.test(value)||/^0x(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(value)||/^[^@\s]+@[^@\s]+$/.test(value))return null;
+ return value;
+}
+function collectIds(items:unknown,keys:readonly string[],allowString=false,allowReceiptHashStrings=false):string[]|null {
+ if(items===undefined||items===null)return null;
+ if(!Array.isArray(items)||items.length>MAX_ATTRIBUTION_ITEMS)return null;
+ const ids:string[]=[];
+ for(const item of items){
+  let raw:unknown,field:string|undefined;
+  if(allowString&&typeof item==='string')raw=item;
+  else if(isRecord(item))for(const key of keys)if(item[key]!==undefined){raw=item[key];field=key;break;}
+  const isReceiptHash=allowReceiptHashStrings||field==='receiptHash'||field==='receipt_hash';
+  const id=safeIdentifier(raw,isReceiptHash);if(id!==null&&!ids.includes(id))ids.push(id);
+ }
+ return ids.length?ids:null;
+}
+function collectReceiptHashes(items:unknown):string[]|null {
+ if(items===undefined||items===null)return null;
+ if(!Array.isArray(items)||items.length>MAX_ATTRIBUTION_ITEMS)return null;
+ const hashes:string[]=[];
+ for(const item of items)if(isRecord(item))for(const key of ['receiptHash','receipt_hash']){
+  const hash=safeIdentifier(item[key],true);
+  if(hash!==null&&/^0x[0-9a-f]{64}$/i.test(hash)&&!hashes.includes(hash))hashes.push(hash);
+ }
+ return hashes.length?hashes:null;
+}
+function mergeIds(...lists:Array<string[]|null>):string[]|null {
+ const merged:string[]=[];
+ for(const list of lists)for(const id of list??[])if(!merged.includes(id))merged.push(id);
+ return merged.length&&merged.length<=MAX_ATTRIBUTION_ITEMS?merged:null;
+}
+export function normalizeJobAttribution(value:unknown):JobAttribution|undefined {
+ if(!isRecord(value)||value.schema_version!==1||
+   (value.endpoint!=='POST /agent/chat'&&value.endpoint!=='GET /agent/jobs/{jobId}')||
+   typeof value.observed_at!=='string'||!Number.isFinite(Date.parse(value.observed_at)))return undefined;
+ const rawHash=value.raw_response_sha256,serializedHash=value.serialization_sha256;
+ const validHash=(hash:unknown):hash is string=>typeof hash==='string'&&/^[a-f0-9]{64}$/.test(hash);
+ if(!((rawHash===null||validHash(rawHash))&&(serializedHash===null||validHash(serializedHash)))||
+   (rawHash===null)===(serializedHash===null))return undefined;
+ const idList=(field:unknown,receiptHashes=false):string[]|null|undefined=>field===null?null:
+  Array.isArray(field)&&field.length<=MAX_ATTRIBUTION_ITEMS?collectIds(field,[],true,receiptHashes):undefined;
+ const sourceIds=idList(value.source_ids),providerIds=idList(value.reported_provider_ids),receiptIds=idList(value.reported_receipt_ids,true);
+ if(sourceIds===undefined||providerIds===undefined||receiptIds===undefined)return undefined;
+ return {schema_version:1,endpoint:value.endpoint,observed_at:value.observed_at,raw_response_sha256:rawHash as string|null,serialization_sha256:serializedHash as string|null,
+  conversation_id:safeIdentifier(value.conversation_id),message_id:safeIdentifier(value.message_id),source_ids:sourceIds,
+  reported_provider_ids:providerIds,reported_receipt_ids:receiptIds};
+}
+export function normalizeJobResponse(value:unknown,context?:JobResponseNormalizationContext):JobResponse {
  if(!isRecord(value)||!['running','complete','completed','partial','failed','unsupported'].includes(String(value.status)))throw Error('Unrecognized job response');
  if(value.jobId!==undefined&&(typeof value.jobId!=='string'||!/^[a-zA-Z0-9-]+$/.test(value.jobId)))throw Error('Invalid job id');
  if(value.id!==undefined&&(typeof value.id!=='string'||!/^[a-zA-Z0-9-]+$/.test(value.id)))throw Error('Invalid job id');
  if(value.id!==undefined&&value.jobId!==undefined&&value.id!==value.jobId)throw Error('Mismatched job id');
  const jobId=typeof value.jobId==='string'?value.jobId:typeof value.id==='string'?value.id:undefined;
- if(expectedJobId!==undefined) {
+ if(context?.expectedJobId!==undefined) {
   const returnedIds=[value.id,value.jobId].filter((candidate):candidate is string=>typeof candidate==='string');
-  if(returnedIds.length===0||returnedIds.some(candidate=>candidate!==expectedJobId))throw Error('Mismatched job id');
+  if(returnedIds.length===0||returnedIds.some(candidate=>candidate!==context.expectedJobId))throw Error('Mismatched job id');
  }
  if(value.status==='completed'&&value.outcome!=='complete')throw Error('Unrecognized completed job outcome');
  if(value.status==='failed'&&value.outcome!==undefined&&value.outcome!=='failed')throw Error('Inconsistent failed job outcome');
@@ -43,7 +117,36 @@ function parseJob(value:unknown,expectedJobId?:string):JobResponse {
  if(value.costUsd!==undefined&&value.costUsd!==null&&(typeof value.costUsd!=='number'||!Number.isFinite(value.costUsd)||value.costUsd<0))throw Error('Invalid reported cost');
  if(value.reason!==undefined&&value.reason!==null&&typeof value.reason!=='string')throw Error('Invalid job reason');
  const status=value.status==='completed'?'complete':value.status as JobResponse['status'];
- return {status,...(jobId===undefined?{}:{jobId}),...(value.answer===undefined?{}:{answer:value.answer as string}),...(value.costUsd===undefined?{}:{costUsd:value.costUsd as number|null}),...(value.reason===undefined?{}:{reason:value.reason as string|null})};
+ let attribution=context?makeAttribution(value,context):normalizeJobAttribution(value.attribution);
+ return {status,...(jobId===undefined?{}:{jobId}),...(value.answer===undefined?{}:{answer:value.answer as string}),...(value.costUsd===undefined?{}:{costUsd:value.costUsd as number|null}),...(value.reason===undefined?{}:{reason:value.reason as string|null}),...(attribution?{attribution}:{})};
+}
+function makeAttribution(value:Record<string,unknown>,context:JobResponseNormalizationContext):JobAttribution {
+ const rawResponseSha256=context.rawResponse===undefined?null:digest(context.rawResponse);
+ const serializationSha256=context.rawResponse===undefined?digest(JSON.stringify(value)):null;
+ const sources=Array.isArray(value.sources)?value.sources:undefined;
+ const steps=Array.isArray(value.steps)?value.steps:undefined;
+ const receipts=Array.isArray(value.receipts)?value.receipts:undefined;
+ const providers=Array.isArray(value.providers)?value.providers:undefined;
+ return {schema_version:1,endpoint:context.endpoint,observed_at:context.observedAt??new Date().toISOString(),raw_response_sha256:rawResponseSha256,serialization_sha256:serializationSha256,
+  conversation_id:safeIdentifier(value.conversationId),message_id:safeIdentifier(value.messageId),
+  source_ids:collectIds(sources,['sourceId','source_id','id']),
+  reported_provider_ids:mergeIds(collectIds([...(sources??[]),...(steps??[])],['providerId','provider_id','minerId','miner_id']),collectIds(providers,['providerId','provider_id','minerId','miner_id','id'])),
+  reported_receipt_ids:mergeIds(
+   collectIds(receipts,['receiptId','receipt_id','receiptHash','receipt_hash','id'],true),
+   collectIds([value,...(steps??[]),...(sources??[])],['receiptId','receipt_id','receiptHash','receipt_hash']),
+   collectReceiptHashes([value,...(receipts??[]),...(steps??[]),...(sources??[])])
+  )};
+}
+function parseJob(value:unknown,expectedJobId?:string):JobResponse {
+ return normalizeJobResponse(value,expectedJobId===undefined?undefined:{endpoint:'GET /agent/jobs/{jobId}',expectedJobId});
+}
+async function parseObservedJob(response:Awaited<ReturnType<JsonFetch>>,context:JobResponseNormalizationContext):Promise<JobResponse> {
+ if(response.text){
+  const raw=await response.text();
+  return normalizeJobResponse(JSON.parse(raw),{...context,rawResponse:raw});
+ }
+ const value=await response.json();
+ return normalizeJobResponse(value,context);
 }
 function parseState(value:unknown):JournalState {
  if(!isRecord(value))throw Error('Invalid journal');
@@ -88,7 +191,7 @@ export class PurchaseJournal {
    try {
     const response=await this.fetch(BASE+'/agent/chat',{method:'POST',redirect:'error',headers:{authorization:`Bearer ${this.key}`,'content-type':'application/json'},body:JSON.stringify({message,stream:false,maxSpendUsd:maxMicroUsdc/1e6}),signal:AbortSignal.timeout(100000)});
     op.http_status=response.status;
-    const body=parseJob(await response.json());
+    const body=await parseObservedJob(response,{endpoint:'POST /agent/chat'});
     if(typeof body.jobId==='string'&&/^[a-zA-Z0-9-]+$/.test(body.jobId))op.jobId=body.jobId;
     if(response.ok){op.state=body.status==='running'?'running':'delivered';op.response=body;}
     else op.state='unknown';
@@ -104,7 +207,7 @@ export class PurchaseJournal {
    if(!op.jobId||op.state==='delivered')return op;
    const response=await this.fetch(BASE+'/agent/jobs/'+encodeURIComponent(op.jobId),{redirect:'error',headers:{authorization:`Bearer ${this.key}`},signal:AbortSignal.timeout(20000)});
    if(!response.ok)throw Error('Job reconciliation failed');
-   const body=parseJob(await response.json(),op.jobId);op.response=body;op.state=body.status==='running'?'running':'delivered';
+   const body=await parseObservedJob(response,{endpoint:'GET /agent/jobs/{jobId}',expectedJobId:op.jobId});op.response=body;op.state=body.status==='running'?'running':'delivered';
    await this.save(state);return structuredClone(op);
   });
  }
@@ -127,7 +230,7 @@ export class PurchaseJournal {
    method:'GET',redirect:'error',cache:'no-store',headers:{authorization:`Bearer ${this.key}`,accept:'application/json'},signal:AbortSignal.timeout(20000),
   });
   if(!response.ok)throw Error('Accounting refresh failed');
-  const job=parseJob(await response.json(),jobId);
+  const job=await parseObservedJob(response,{endpoint:'GET /agent/jobs/{jobId}',expectedJobId:jobId});
   const reportedCost=job.costUsd??null;
   const aboveCap=reportedCost!==null&&reportedCost*1_000_000>operation.reserved;
   const supplement:AccountingSupplement={
