@@ -4,7 +4,7 @@ See how a procedure moves between agents, how it is checked, and why an incompat
 
 [Open the evidence viewer](https://agsemo-collective.web.app/)
 
-[Watch the demo](https://www.youtube.com/watch?v=kXWR_P3cEeA)
+[Watch the demo](https://www.youtube.com/watch?v=fBPrsfagpiA)
 
 ## Explore the viewer
 
