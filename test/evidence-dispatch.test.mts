@@ -29,7 +29,10 @@ test('committed purchased-run verifies as signed transfer, but never authorizes 
  const report=await purchasedRun();
  const result=verifyEvidenceDocument({bundle_format:'agsemo-autonomous-evidence/1',source_report:report,purchase_evidence:await exportedPurchase()});
  assert.equal(result.status,'verified');
- assert.equal(result.domain.status,'verified');
+ assert.equal(result.domain.status,'recorded');
+ assert.equal(result.gateClaims.status,'recorded-only');
+ assert.equal(result.gateClaims.freshlyRecomputed,false);
+ assert.deepEqual(result.gateClaims.checks,{transfer:true,incompatible:true,malicious:true,revoked:true});
  assert.equal(result.identityTrust,'embedded-only');
  assert.equal(result.executionAuthorization,'not-authorized');
  assert.equal(result.payment.settlement,'unverified');
@@ -74,7 +77,7 @@ test('autonomous and console envelopes preserve evidence status and exact bundle
  const consoleBundle={bundle_format:'agsemo-console-evidence/1',source_report:report,purchase_evidence:await exportedPurchase()};
  assert.equal(verifyEvidenceDocument(consoleBundle).status,'verified');
  const legacyBundle={bundle_format:'agsemo-console-evidence/1',source_report:report.transfer};
- assert.equal(verifyEvidenceDocument(legacyBundle).domain.status,'verified');
+ assert.equal(verifyEvidenceDocument(legacyBundle).domain.status,'recorded');
  assert.equal(verifyEvidenceDocument(legacyBundle).status,'not-applicable','transfer is not a purchase receipt');
 });
 
@@ -141,6 +144,27 @@ test('answer digest, capsule signature, attestation signature, and job binding t
   const result=verifyEvidenceDocument(changed);
   assert.notEqual(result.status,'verified',`accepted altered ${label}`);
  }
+});
+
+test('unsigned gate claims cannot change a recorded gate verdict into a verified verdict',async()=>{
+ const report=await purchasedRun();
+ const exported=await exportedPurchase();
+ const original={bundle_format:'agsemo-autonomous-evidence/1',source_report:report,purchase_evidence:exported};
+ report.transfer.checks.malicious=false;
+ const failedClaim=verifyEvidenceDocument(original);
+ report.transfer.checks.malicious=true;
+ const passedClaim=verifyEvidenceDocument(original);
+ assert.equal(failedClaim.status,'verified');
+ assert.equal(passedClaim.status,'verified');
+ assert.equal(failedClaim.integrity.valid,true);
+ assert.equal(passedClaim.integrity.valid,true);
+ assert.equal(failedClaim.domain.status,'recorded');
+ assert.equal(passedClaim.domain.status,'recorded');
+ assert.equal(failedClaim.gateClaims.checks.malicious,false);
+ assert.equal(passedClaim.gateClaims.checks.malicious,true);
+ assert.equal(failedClaim.gateClaims.freshlyRecomputed,false);
+ assert.equal(passedClaim.gateClaims.freshlyRecomputed,false);
+ assert.equal(passedClaim.executionAuthorization,'not-authorized');
 });
 
 test('historical evidence whose signed validity has expired remains verifiable, never executable',async()=>{

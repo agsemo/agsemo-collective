@@ -65,6 +65,8 @@ One operator-recorded testnet answer passed local signature checks and synthetic
 
 Embedded verification keys do not establish independent identity, and the recorded result does not establish model generalization, novel capability or monetary savings
 
+Offline verification distinguishes checked signatures and bindings from recorded runtime gate claims. A top-level `status: verified` does not mean those gates were rerun; inspect `gateClaims.status` and `gateClaims.freshlyRecomputed` in the verifier output.
+
 Model generation costs, hosted service costs and total cost comparisons are unknown
 
 ## More

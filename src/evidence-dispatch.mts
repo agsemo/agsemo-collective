@@ -8,7 +8,9 @@ export type CheckStatus = 'valid' | 'invalid' | 'not-applicable';
 export interface EvidenceVerification {
   schema: { status: CheckStatus; kind: EvidenceDocumentKind; reason: string | null };
   integrity: { status: CheckStatus; valid: boolean | null; reason: string | null };
-  domain: { status: 'verified' | 'failed' | 'not-applicable'; outcome: string | null; checks: string[]; reason: string | null };
+  domain: { status: 'verified' | 'failed' | 'recorded' | 'not-applicable'; outcome: string | null; checks: string[]; reason: string | null };
+  gateClaims: { status: 'recorded-only' | 'not-applicable'; freshlyRecomputed: false; checks: Record<string, boolean | null> };
+  verificationScope: 'schema-integrity-and-bindings';
   identityTrust: 'embedded-only';
   purchaseBindings: {
     status: 'verified' | 'invalid' | 'unavailable';
@@ -100,6 +102,8 @@ function empty(kind: EvidenceDocumentKind, reason: string | null = null): Eviden
     schema: { status: kind === 'unknown' ? 'invalid' : 'valid', kind, reason },
     integrity: { status: 'not-applicable', valid: null, reason: null },
     domain: { status: 'not-applicable', outcome: null, checks: [], reason: null },
+    gateClaims: { status: 'not-applicable', freshlyRecomputed: false, checks: {} },
+    verificationScope: 'schema-integrity-and-bindings',
     identityTrust: 'embedded-only',
     purchaseBindings: { status: 'unavailable', checks: { operation: null, job: null, request: null, answer: null, procedure: null }, reason: 'Purchase evidence is not attached' },
     payment: { status: 'unknown', settlement: 'unverified', reportedCostUsd: null },
@@ -176,10 +180,11 @@ export function verifyEvidenceDocument(document: unknown): EvidenceVerification 
     result.schema = { status: legacy.valid ? 'valid' : 'invalid', kind, reason: legacy.reason };
     result.integrity = { status: legacy.valid ? 'valid' : 'invalid', valid: legacy.valid, reason: legacy.reason };
     const checks = isRec(source.checks) ? source.checks : {};
-    const passed = ['transfer', 'incompatible', 'malicious', 'revoked'].every(key => checks[key] === true);
-    result.domain = { status: legacy.valid && passed ? 'verified' : 'failed', outcome: 'synthetic-transfer', checks: ['transfer', 'incompatible', 'malicious', 'revoked'], reason: legacy.valid && passed ? null : 'Signed evidence or required transfer checks did not pass' };
+    const gateNames = ['transfer', 'incompatible', 'malicious', 'revoked'];
+    result.gateClaims = { status: 'recorded-only', freshlyRecomputed: false, checks: Object.fromEntries(gateNames.map(key => [key, typeof checks[key] === 'boolean' ? checks[key] as boolean : null])) };
+    result.domain = { status: legacy.valid ? 'recorded' : 'failed', outcome: 'synthetic-transfer', checks: gateNames, reason: legacy.valid ? 'Gate outcomes are recorded claims and were not recomputed' : 'Signed evidence failed integrity verification' };
     if (purchase !== undefined) result.purchaseBindings = bindPurchase({}, purchase, source);
-    result.status = result.domain.status !== 'verified' || result.purchaseBindings.status === 'invalid'
+    result.status = result.domain.status === 'failed' || result.purchaseBindings.status === 'invalid'
       ? 'invalid'
       : result.purchaseBindings.status === 'verified' ? 'verified' : 'not-applicable';
     return result;
@@ -201,18 +206,19 @@ export function verifyEvidenceDocument(document: unknown): EvidenceVerification 
     const transferResult = verifyEvidence(transfer);
     result.integrity = { status: transferResult.valid ? 'valid' : 'invalid', valid: transferResult.valid, reason: transferResult.reason };
     const checks = isRec(transfer) && isRec(transfer.checks) ? transfer.checks : {};
-    const passed = ['transfer', 'incompatible', 'malicious', 'revoked'].every(key => checks[key] === true);
+    const gateNames = ['transfer', 'incompatible', 'malicious', 'revoked'];
+    result.gateClaims = { status: 'recorded-only', freshlyRecomputed: false, checks: Object.fromEntries(gateNames.map(key => [key, typeof checks[key] === 'boolean' ? checks[key] as boolean : null])) };
     const provider = isRec(transfer) && isRec(transfer.provider_evidence) ? transfer.provider_evidence : {};
     const bindingsToReport = provider.operation_id === source.operation_id && provider.job_id === source.job_id
       && provider.request_hash === source.request_sha256;
     const structurallyConsistent = (source.decision as Rec).action === 'buy' && typeof source.job_id === 'string' && source.job_id.length > 0
       && source.used_purchased_content === true && source.purchase_state === 'delivered'
       && source.purchase_attempts === 1 && source.failure === null && source.answer_sha256 !== null && isRec(transfer) && bindingsToReport;
-    result.domain.checks = ['outcome', 'buy_decision', 'job_binding', 'used_purchased_content', 'delivered_state', 'single_purchase_attempt', 'failure_absent', 'provider_bindings', 'transfer_gates'];
-    result.domain.status = transferResult.valid && passed && structurallyConsistent ? 'verified' : 'failed';
-    result.domain.reason = result.domain.status === 'verified' ? null : 'Purchased-use outcome failed transfer or consistency checks';
+    result.domain.checks = ['outcome', 'buy_decision', 'job_binding', 'used_purchased_content', 'delivered_state', 'single_purchase_attempt', 'failure_absent', 'provider_bindings'];
+    result.domain.status = transferResult.valid && structurallyConsistent ? 'recorded' : 'failed';
+    result.domain.reason = result.domain.status === 'recorded' ? 'Report structure and signed transfer integrity were checked; gate outcomes remain recorded claims and were not recomputed' : 'Purchased-use outcome failed integrity or consistency checks';
     if (purchase === undefined) result.purchaseBindings = { ...result.purchaseBindings, reason: 'No purchase evidence attached; answer and job bindings are unavailable' };
-    result.status = result.domain.status !== 'verified' || result.purchaseBindings.status === 'invalid'
+    result.status = result.domain.status === 'failed' || result.purchaseBindings.status === 'invalid'
       ? 'invalid'
       : result.purchaseBindings.status === 'verified' ? 'verified' : 'not-applicable';
     return result;
@@ -223,8 +229,9 @@ export function verifyEvidenceDocument(document: unknown): EvidenceVerification 
   result.schema = { status: legacy.valid ? 'valid' : 'invalid', kind: 'plain-transfer', reason: legacy.reason };
   result.integrity = { status: legacy.valid ? 'valid' : 'invalid', valid: legacy.valid, reason: legacy.reason };
   const checks = isRec(source.checks) ? source.checks : {};
-  const domainPassed = ['transfer', 'incompatible', 'malicious', 'revoked'].every(key => checks[key] === true);
-  result.domain = { status: legacy.valid && domainPassed ? 'verified' : 'failed', outcome: 'synthetic-transfer', checks: ['transfer', 'incompatible', 'malicious', 'revoked'], reason: legacy.valid && domainPassed ? null : 'Signed evidence or required transfer checks did not pass' };
-  result.status = result.domain.status === 'verified' ? 'verified' : 'invalid';
+  const gateNames = ['transfer', 'incompatible', 'malicious', 'revoked'];
+  result.gateClaims = { status: 'recorded-only', freshlyRecomputed: false, checks: Object.fromEntries(gateNames.map(key => [key, typeof checks[key] === 'boolean' ? checks[key] as boolean : null])) };
+  result.domain = { status: legacy.valid ? 'recorded' : 'failed', outcome: 'synthetic-transfer', checks: gateNames, reason: legacy.valid ? 'Gate outcomes are recorded claims and were not recomputed' : 'Signed evidence failed integrity verification' };
+  result.status = result.domain.status === 'recorded' ? 'verified' : 'invalid';
   return result;
 }

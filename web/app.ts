@@ -655,11 +655,16 @@ function formatMetric(metric: BenchmarkMetric, value: number | null | undefined)
   return metric.unit ? `${value} ${metric.unit}` : String(value);
 }
 
-function renderOperations(root: HTMLElement, report: ConsoleReport, onExport: () => void): void {
+function renderOperations(root: HTMLElement, report: ConsoleReport, onExport: () => void, recordedClaims = false): void {
   root.replaceChildren(h('h2', undefined, 'Operations'), paragraph('Inspect recorded checks and export the complete report', 'view-intro muted'));
   const ops = report.operations;
 
-  root.append(h('h3', undefined, 'Gate checks'));
+  root.append(h('h3', undefined, 'Gate checks'), paragraph(
+    recordedClaims
+      ? 'Recorded gate outcomes are claims from this report; the viewer has not rerun or independently verified them.'
+      : 'Gate outcomes below were produced by the current local scenario run.',
+    'view-intro muted',
+  ));
   if (!ops?.gates) {
     root.append(unavailable('gate checks'));
   } else if (ops.gates.length === 0) {
@@ -669,7 +674,10 @@ function renderOperations(root: HTMLElement, report: ConsoleReport, onExport: ()
       table(
         'Gate checks',
         ['Gate', 'Status', 'What was checked'],
-        ops.gates.map((gate) => [gate.name, badgeFrom(GATE, gate.status), gate.detail ? `${gate.checked}. ${gate.detail}` : gate.checked]),
+        ops.gates.map((gate) => {
+          const [label, tone] = GATE[gate.status] ?? [gate.status, 'muted'];
+          return [gate.name, badge(recordedClaims ? `Recorded: ${label.toLowerCase()}` : label, tone), gate.detail ? `${gate.checked}. ${gate.detail}` : gate.checked];
+        }),
       ),
     );
   }
@@ -957,7 +965,7 @@ function render(report: ConsoleReport, isSample: boolean, imported=false): void 
   renderTransfer(byId('view-transfer'), report);
   renderBudget(byId('view-budget'), report);
   renderQueue(byId('view-queue'), report);
-  renderOperations(byId('view-operations'), report, exportBundle);
+  renderOperations(byId('view-operations'), report, exportBundle, imported || isSample || report === staged?.report);
   renderLimitations(report);
   setTabCount('timeline', report.tasks ? String(report.tasks.length) : '');
   setTabCount('capsules', report.capsules ? String(report.capsules.length) : '');
