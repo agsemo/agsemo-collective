@@ -5,11 +5,12 @@ import {parseProposal} from './proposal.mts';
 import {parseFlatProcedure} from './flat-procedure.mts';
 import {canonicalJson,type Json,type Procedure} from './runtime.mts';
 import {verifyEvidenceDocument} from './evidence-dispatch.mts';
+import {CoordinatorDiagnosticError,newTaskId,type DiagnosticStage} from './coordinator-diagnostics.mts';
 
 const MAX_SOURCE_BYTES=2*1024*1024;
 const SHA256=/^[a-f0-9]{64}$/;
 const ACCESS={tenant:'recorded-reuse-operator',collective:'telegraph-procedure-reuse'} as const;
-export interface RecordedReuseOptions {statePath:string;task:CoordinatorTask;purchaseBytes?:Uint8Array;autonomousBytes?:Uint8Array}
+export interface RecordedReuseOptions {statePath:string;task:CoordinatorTask;purchaseBytes?:Uint8Array;autonomousBytes?:Uint8Array;diagnosticTaskId?:string;taskInputSha256?:string}
 export interface RecordedReuseResult {task:CoordinatorTaskResult;snapshot:CoordinatorSnapshot;verification:unknown|null}
 
 function object(value:unknown):value is Record<string,unknown>{return value!==null&&typeof value==='object'&&!Array.isArray(value);}
@@ -66,17 +67,21 @@ function validateSources(purchase:unknown,autonomous:unknown,purchaseBytes:Uint8
  * The original purchase and autonomous report are read-only source bytes; only their hashes and bound identifiers enter local state.
  */
 export async function runRecordedReuse(options:RecordedReuseOptions):Promise<RecordedReuseResult> {
+ const taskId=options?.diagnosticTaskId??newTaskId();let stage:DiagnosticStage='task_validation';
+ const taskInputSha256=options?.taskInputSha256??null;
+ try{
  if(!options||typeof options.statePath!=='string'||!options.statePath.trim())throw Error('Coordinator state path required');
  if(!options.task||typeof options.task!=='object'||(options.task.version!=='v1'&&options.task.version!=='v2'))throw Error('Invalid coordinator task contract version');
  const hasPurchase=options.purchaseBytes!==undefined,hasAutonomous=options.autonomousBytes!==undefined;
  if(hasPurchase!==hasAutonomous)throw Error('Provide both purchase and autonomous report bytes');
- const store=new AtomicFileCoordinatorStore(options.statePath),snapshot=await store.load(ACCESS),contract=environmentFor(options.task.version);
+ stage='state_load';const store=new AtomicFileCoordinatorStore(options.statePath),snapshot=await store.load(ACCESS),contract=environmentFor(options.task.version);
  let acquisition:{procedure:Procedure;provenance:PurchaseProvenanceReference}|undefined,verification:unknown|null=null;
+ stage='evidence_validation';
  if(hasPurchase&&hasAutonomous){
-  if(snapshot.artifacts.some(item=>item.contractDigest===contract.contract_digest))throw Error('Coordinator already has an artifact for this contract; omit source evidence to reuse it');
+  stage='coordinator';if(snapshot.artifacts.some(item=>item.contractDigest===contract.contract_digest))throw Error('Coordinator already has an artifact for this contract; omit source evidence to reuse it');
   const purchaseBytes=options.purchaseBytes!,autonomousBytes=options.autonomousBytes!;
-  const purchase=parseRecordedJson(purchaseBytes,'Purchase evidence'),autonomous=parseRecordedJson(autonomousBytes,'Autonomous report');
-  const checked=validateSources(purchase,autonomous,purchaseBytes,autonomousBytes);acquisition={procedure:checked.procedure,provenance:checked.provenance};verification=checked.verification;
+  stage='evidence_parse';const purchase=parseRecordedJson(purchaseBytes,'Purchase evidence'),autonomous=parseRecordedJson(autonomousBytes,'Autonomous report');
+  stage='evidence_validation';const checked=validateSources(purchase,autonomous,purchaseBytes,autonomousBytes);acquisition={procedure:checked.procedure,provenance:checked.provenance};verification=checked.verification;
  }else{
   if(options.task.reuseCapsuleDigest){
    const pinned=snapshot.artifacts.find(item=>item.capsuleDigest===options.task.reuseCapsuleDigest);
@@ -91,6 +96,10 @@ export async function runRecordedReuse(options:RecordedReuseOptions):Promise<Rec
   if(!acquisition)throw Error('Recorded reuse mode cannot acquire or invent a new procedure');
   return {procedure:acquisition.procedure,origin:'operator-supplied',purchaseCalls:0,purchaseProvenance:acquisition.provenance};
  }});
- const task=await coordinator.run(options.task),next=await store.load(ACCESS);
+ stage='coordinator';const task=await coordinator.run(options.task,taskId,taskInputSha256??undefined);stage='state_reload';const next=await store.load(ACCESS);
  return {task,snapshot:next,verification};
+ }catch(error){
+  if(error instanceof CoordinatorDiagnosticError){const d=error.diagnostic;throw new CoordinatorDiagnosticError({taskId,taskInputSha256,stage:d.stage,failureStage:d.failure_stage,diagnosticPersistenceStage:d.diagnostic_persistence_stage,commitState:d.commit_state,errorCode:d.error_code},{cause:error},error.message);}
+  throw new CoordinatorDiagnosticError({taskId,taskInputSha256,stage,errorCode:stage==='state_load'||stage==='state_reload'?'state_unavailable':stage==='evidence_parse'||stage==='evidence_validation'?'evidence_invalid':'execution_failed'},{cause:error},error instanceof Error?error.message:'Coordinator operation failed');
+ }
 }

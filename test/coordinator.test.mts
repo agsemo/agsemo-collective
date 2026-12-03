@@ -4,6 +4,7 @@ import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {AtomicFileCoordinatorStore,CoordinatorPersistenceError,SyntheticInventoryCoordinator,type CoordinatorTask,type PurchaseProvenanceReference} from '../src/coordinator.mts';
+import {emitFailureReceipt} from '../src/coordinator-diagnostics.mts';
 import {expectedRecords,expectedRecordsV2,generateInventory} from '../src/inventory-api.mts';
 import {inventoryProcedure} from '../src/runtime.mts';
 
@@ -121,6 +122,23 @@ test('persistence failure rejects result with explicit commit state',async()=>{
  const coordinator=new SyntheticInventoryCoordinator({access,store});
  await assert.rejects(coordinator.run({seed:'save-error',records:8,pageSize:4,category:'fire',version:'v1'}),(error:unknown)=>error instanceof CoordinatorPersistenceError&&error.commitState==='not_committed');
  assert.equal(saves,1);
+});
+
+test('admission failure receipt retains task identity and original stage when its state write fails',async()=>{
+ const taskId='a1b2c3d4-e5f6-4789-a012-3456789abcde',taskHash='a'.repeat(64),secret='SECRET_SENTINEL';
+ const store={async load(){return {revision:0,access,artifacts:[],tasks:[]};},async save(){throw new CoordinatorPersistenceError(secret,'not_committed');}};
+ const coordinator=new SyntheticInventoryCoordinator({access,store,admitArtifact:async()=>{throw Error(secret);}});
+ await assert.rejects(coordinator.run({seed:'diag',records:8,pageSize:4,category:'fire',version:'v1'},taskId,taskHash),(error:unknown)=>{
+  assert.ok(error instanceof CoordinatorPersistenceError);assert.equal(error.commitState,'not_committed');
+  assert.equal(error.diagnostic.task_id,taskId);assert.equal(error.diagnostic.task_input_sha256,taskHash);
+  assert.equal(error.diagnostic.stage,'state_save');assert.equal(error.diagnostic.failure_stage,'admission');
+  assert.equal(error.diagnostic.diagnostic_persistence_stage,'state_save');
+  const diagnostic=error.diagnostic;
+  let written='';emitFailureReceipt({taskId:diagnostic.task_id,taskInputSha256:diagnostic.task_input_sha256,stage:diagnostic.stage,errorCode:diagnostic.error_code,failureStage:diagnostic.failure_stage,diagnosticPersistenceStage:diagnostic.diagnostic_persistence_stage,commitState:diagnostic.commit_state},{write(value:string){written+=value;return true;}} as NodeJS.WriteStream);
+  const receipt=JSON.parse(written);assert.equal(receipt.task_id,taskId);assert.equal(receipt.task_input_sha256,taskHash);assert.equal(receipt.failure_stage,'admission');assert.equal(receipt.commit_state,'not_committed');
+  assert.ok(!written.includes(secret));assert.ok(!written.includes('admission-failed:'));
+  return true;
+ });
 });
 
 test('file state uses compare-and-swap and is bound to one operator scope',async()=>{

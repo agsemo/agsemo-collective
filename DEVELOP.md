@@ -252,6 +252,7 @@ Create a new state file and two different task inputs outside the clone:
 ```sh
 EVIDENCE_DIR="$(mktemp -d)"
 STATE="$EVIDENCE_DIR/coordinator-state.json"
+DIAGNOSTIC_LOG="$(mktemp)"
 cat > "$EVIDENCE_DIR/task-v1.json" <<'JSON'
 {"seed":"review-v1-first","records":47,"pageSize":6,"category":"fire","version":"v1"}
 JSON
@@ -268,7 +269,7 @@ The task fields are `seed` (string or integer), `records` from 1 to 1000, `pageS
 Verify the two recorded files and re-run the unchanged answer with the current local checker to issue a fresh v1 capsule:
 
 ```sh
-node scripts/recorded-reuse.mts "$STATE" "$EVIDENCE_DIR/task-v1.json" examples/telegraph-purchase.json examples/telegraph-purchased-run.json
+node scripts/recorded-reuse.mts "$STATE" "$EVIDENCE_DIR/task-v1.json" examples/telegraph-purchase.json examples/telegraph-purchased-run.json 2>> "$DIAGNOSTIC_LOG"
 ```
 
 This calculates and retains the raw source-file hashes, checks the operation, job, request, answer and procedure bindings, then checks the unchanged parsed procedure against the new synthetic input
@@ -278,7 +279,7 @@ The original files remain unchanged, no network request or purchase is made
 Run the same v1 procedure on a different synthetic dataset without passing purchase files again:
 
 ```sh
-node scripts/recorded-reuse.mts "$STATE" "$EVIDENCE_DIR/task-v1-new.json"
+node scripts/recorded-reuse.mts "$STATE" "$EVIDENCE_DIR/task-v1-new.json" 2>> "$DIAGNOSTIC_LOG"
 ```
 
 Expected result: the JSON output has `status: reused` and `acquisition_calls: 0`, and the reported output count matches the local oracle for the selected category
@@ -286,7 +287,7 @@ Expected result: the JSON output has `status: reused` and `acquisition_calls: 0`
 Try the v1 procedure with the incompatible v2 contract:
 
 ```sh
-node scripts/recorded-reuse.mts "$STATE" "$EVIDENCE_DIR/task-v2.json" examples/telegraph-purchase.json examples/telegraph-purchased-run.json
+node scripts/recorded-reuse.mts "$STATE" "$EVIDENCE_DIR/task-v2.json" examples/telegraph-purchase.json examples/telegraph-purchased-run.json 2>> "$DIAGNOSTIC_LOG"
 ```
 
 Expected result: the JSON output has `status: refused`, and the task is refused before connector execution because the purchased procedure uses the v1 operation contract
@@ -383,14 +384,15 @@ It uses a reference template by default, or accepts an explicit JSON DSL procedu
 
 ```sh
 TASK_DIR="$(mktemp -d)"
+DIAGNOSTIC_LOG="$(mktemp)"
 cat > "$TASK_DIR/first.json" <<'JSON'
 {"seed":"reviewer-first","records":31,"pageSize":4,"category":"fire","version":"v1"}
 JSON
 cat > "$TASK_DIR/second.json" <<'JSON'
 {"seed":"reviewer-second","records":53,"pageSize":7,"category":"water","version":"v1"}
 JSON
-node scripts/coordinator.mts "$TASK_DIR/state.json" "$TASK_DIR/first.json" examples/model-procedure.json > "$TASK_DIR/first-result.json"
-node scripts/coordinator.mts "$TASK_DIR/state.json" "$TASK_DIR/second.json" > "$TASK_DIR/second-result.json"
+node scripts/coordinator.mts "$TASK_DIR/state.json" "$TASK_DIR/first.json" examples/model-procedure.json > "$TASK_DIR/first-result.json" 2>> "$DIAGNOSTIC_LOG"
+node scripts/coordinator.mts "$TASK_DIR/state.json" "$TASK_DIR/second.json" > "$TASK_DIR/second-result.json" 2>> "$DIAGNOSTIC_LOG"
 ```
 
 The first result should be `verified`, the second `reused`, with the same `procedureDigest` and `capsuleDigest` despite different task IDs and input digests
@@ -409,6 +411,14 @@ Use one active operator and a durable path outside the repository when retaining
 The file contains local public verification keys and is not an independent identity registry
 Atomic replacement and a revision check prevent lost updates, a lock left by a crashed process fails closed and must only be removed after confirming that the writer is no longer running
 This local coordinator does not provide production payment ownership, multi-instance acquisition or exactly-once external side effects
+
+### Retain failure diagnostics
+
+Both task CLIs emit a versioned JSONL failure receipt to stderr and exit 1 for failed or refused tasks. Redirect stderr to a separate writable log as above, and retain that log with the original task file and command. `task_input_sha256` identifies the exact task-file bytes; it is null if the file could not be read. The receipt includes an event ID, a task ID when known, bounded stage/error codes and any state-commit uncertainty. It excludes raw exception messages, input values and provider responses.
+
+A failed state write must not erase the original failure stage: `failure_stage` retains it and `diagnostic_persistence_stage` identifies the subsequent write failure. `commit_state: unknown` means the operator must inspect state before retrying; it does not authorize another purchase. A persisted failed/refused result can still appear on stdout, so inspect its status and exit code.
+
+The log is an operator-controlled destination, not an automatic fallback store. Choose a separate functioning filesystem if testing a state-disk outage. Without redirection or a working log sink, a stderr receipt is observable but not durably retained. Process termination, a broken stderr sink and total storage failure cannot guarantee a retained receipt. The temporary paths above are for local review; use a retained location for long-term evidence.
 
 ## Optional GitHub Pages viewer
 

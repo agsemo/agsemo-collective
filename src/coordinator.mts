@@ -7,6 +7,7 @@ import {CATEGORIES,createInventoryService,environmentFor,generateInventory,inven
 import {CollectiveMemory,capsuleDigest,signCapsule,verifyAttestation,verifyCapsule,type Access,type Attestation,type Capsule} from './memory.mts';
 import {ProvenanceGraph,type EdgeRow,type NodeRow} from './provenance.mts';
 import {assertProcedure,canonicalJson,executeProcedure,inventoryProcedure,verifyInventoryResult,type Json,type Procedure,type Registry} from './runtime.mts';
+import {CoordinatorDiagnosticError,newTaskId,type DiagnosticStage} from './coordinator-diagnostics.mts';
 
 const MAX_RECORDS=1000,MAX_PAGE_SIZE=100,MAX_ARTIFACTS=64,MAX_TASKS=10000,MAX_STATE_BYTES=16*1024*1024;
 export type AcquisitionOrigin='reference-template'|'operator-supplied'|'injected-acquisition';
@@ -70,13 +71,13 @@ function purchaseProvenance(value:unknown,origin:AcquisitionOrigin):PurchaseProv
  return Object.freeze({...candidate}) as unknown as PurchaseProvenanceReference;
 }
 
-export class CoordinatorPersistenceError extends Error {
+export class CoordinatorPersistenceError extends CoordinatorDiagnosticError {
  readonly commitState:'not_committed'|'unknown';
- constructor(message:string,commitState:'not_committed'|'unknown',options?:ErrorOptions){super(message,options);this.name='CoordinatorPersistenceError';this.commitState=commitState;}
+ constructor(message:string,commitState:'not_committed'|'unknown',options?:ErrorOptions,context:{taskId?:string;taskInputSha256?:string|null;stage?:DiagnosticStage;failureStage?:DiagnosticStage|null}={}){super({taskId:context.taskId,taskInputSha256:context.taskInputSha256,stage:context.stage??'state_save',failureStage:context.failureStage??null,diagnosticPersistenceStage:'state_save',commitState,errorCode:'persistence_failed'},options,message);this.name='CoordinatorPersistenceError';this.commitState=commitState;}
 }
-async function saveSnapshot(store:CoordinatorStore,access:Access,revision:number,snapshot:Omit<CoordinatorSnapshot,'revision'>):Promise<number>{
+async function saveSnapshot(store:CoordinatorStore,access:Access,revision:number,snapshot:Omit<CoordinatorSnapshot,'revision'>,context:{taskId?:string;taskInputSha256?:string|null;failureStage?:DiagnosticStage|null}={}):Promise<number>{
  try{return await store.save(access,revision,snapshot);}
- catch(error){if(error instanceof CoordinatorPersistenceError)throw error;throw new CoordinatorPersistenceError(`Coordinator state save failed; committed result status is unknown: ${String(error instanceof Error?error.message:error).slice(0,200)}`,'unknown',{cause:error});}
+ catch(error){if(error instanceof CoordinatorPersistenceError)throw new CoordinatorPersistenceError('Coordinator state save failed',error.commitState,{cause:error},{...context,stage:'state_save'});throw new CoordinatorPersistenceError(`Coordinator state save failed; committed result status is unknown: ${String(error instanceof Error?error.message:error).slice(0,200)}`,'unknown',{cause:error},{...context,stage:'state_save'});}
 }
 function verifyOutput(version:ContractVersion,records:unknown,source:RowV1[],category:string){
  if(version==='v1'){
@@ -175,42 +176,48 @@ export class SyntheticInventoryCoordinator{
   if(!artifact||artifact.revoked)return false;artifact.revoked=true;artifact.revocationReason=reason;
   await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});return true;
  }
- async run(task:CoordinatorTask):Promise<CoordinatorTaskResult>{
-  validTask(task);const taskId=randomUUID(),inputDigest=sha({seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,version:task.version});
-  const env=environmentFor(task.version),snapshot=validateSnapshot(await this.store.load(this.access),this.access);
+ async run(task:CoordinatorTask,diagnosticTaskId=newTaskId(),taskInputSha256?:string):Promise<CoordinatorTaskResult>{
+  const taskId=diagnosticTaskId;
+  let stage:DiagnosticStage='task_validation';
+  try{return await this.#run(task,taskId,taskInputSha256??null,(next)=>{stage=next;});}
+  catch(error){if(error instanceof CoordinatorDiagnosticError)throw error;throw new CoordinatorDiagnosticError({taskId,taskInputSha256:taskInputSha256??null,stage,errorCode:String(stage)==='state_load'?'state_unavailable':String(stage)==='task_validation'?'invalid_input':'execution_failed'},{cause:error},error instanceof Error?error.message:'Coordinator operation failed');}
+ }
+ async #run(task:CoordinatorTask,taskId:string,taskInputSha256:string|null,onStage:(stage:DiagnosticStage)=>void):Promise<CoordinatorTaskResult>{
+  validTask(task);const inputDigest=sha({seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,version:task.version});
+  onStage('state_load');const env=environmentFor(task.version),snapshot=validateSnapshot(await this.store.load(this.access),this.access);onStage('coordinator');
   if(snapshot.tasks.length>=MAX_TASKS)throw Error('Coordinator task history is full');
   let artifact:StoredCoordinatorArtifact|undefined;
-  if(task.reuseCapsuleDigest){artifact=snapshot.artifacts.find(item=>item.capsuleDigest===task.reuseCapsuleDigest);if(!artifact)return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'requested-artifact-not-found');if(artifact.contractVersion!==task.version||artifact.contractDigest!==env.contract_digest)return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'incompatible-contract');}
+  if(task.reuseCapsuleDigest){artifact=snapshot.artifacts.find(item=>item.capsuleDigest===task.reuseCapsuleDigest);if(!artifact)return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'requested-artifact-not-found',undefined,0,0,taskId,taskInputSha256);if(artifact.contractVersion!==task.version||artifact.contractDigest!==env.contract_digest)return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'incompatible-contract',undefined,0,0,taskId,taskInputSha256);}
   else artifact=snapshot.artifacts.find(item=>item.contractDigest===env.contract_digest);
   const wasReuse=Boolean(artifact);
-  if(artifact?.revoked)return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'artifact-revoked',artifact.procedureDigest,0,0);
-  if(artifact&&(!Number.isFinite(Date.parse(artifact.capsule.validity.expires_at))||Date.parse(artifact.capsule.validity.expires_at)<=this.clock()))return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'artifact-expired',artifact.procedureDigest,0,0);
+  if(artifact?.revoked)return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'artifact-revoked',artifact.procedureDigest,0,0,taskId,taskInputSha256);
+  if(artifact&&(!Number.isFinite(Date.parse(artifact.capsule.validity.expires_at))||Date.parse(artifact.capsule.validity.expires_at)<=this.clock()))return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'artifact-expired',artifact.procedureDigest,0,0,taskId,taskInputSha256);
   if(!artifact&&snapshot.artifacts.length>=MAX_ARTIFACTS)throw Error('Coordinator artifact limit reached');
   let acquisitionCalls:0|1=0,acquisition:AcquisitionResult|undefined,purchaseCalls:number|null=0,provenance:PurchaseProvenanceReference|null=artifact?.purchaseProvenance??null;
   if(!artifact){
    acquisitionCalls=1;
-   try{acquisition=await this.acquire({contractVersion:task.version,contractDigest:env.contract_digest,maximumRecords:MAX_RECORDS});validateOrigin(acquisition?.origin);purchaseCalls=purchaseEvidence(acquisition);provenance=purchaseProvenance(acquisition.purchaseProvenance,acquisition.origin);}
-   catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,undefined,0,acquisitionCalls,null,`acquisition-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`);}
+   try{onStage('acquisition');acquisition=await this.acquire({contractVersion:task.version,contractDigest:env.contract_digest,maximumRecords:MAX_RECORDS});validateOrigin(acquisition?.origin);purchaseCalls=purchaseEvidence(acquisition);provenance=purchaseProvenance(acquisition.purchaseProvenance,acquisition.origin);}
+   catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,undefined,0,acquisitionCalls,null,`acquisition-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`,null,0,taskId,taskInputSha256);}
   }
-  const procedure=artifact?.procedure??acquisition?.procedure;if(!procedure)return this.#failed(task,snapshot,inputDigest,env.contract_digest,undefined,0,acquisitionCalls,purchaseCalls,'acquisition-failed: procedure missing');
+  const procedure=artifact?.procedure??acquisition?.procedure;if(!procedure)return this.#failed(task,snapshot,inputDigest,env.contract_digest,undefined,0,acquisitionCalls,purchaseCalls,'acquisition-failed: procedure missing',null,0,taskId,taskInputSha256);
   validateOrigin(acquisition?.origin??artifact?.origin);
-  try{assertProcedure(procedure);if(Buffer.byteLength(JSON.stringify(procedure))>256*1024)throw Error('Procedure exceeds 256 KiB');}
-  catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,undefined,0,acquisitionCalls,purchaseCalls,`procedure-invalid: ${String(error instanceof Error?error.message:error).slice(0,200)}`);}
-  if(!contractMatches(procedure,task.version))return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'incompatible-procedure-contract',sha(procedure),acquisitionCalls,purchaseCalls);
+  try{onStage('procedure_validation');assertProcedure(procedure);if(Buffer.byteLength(JSON.stringify(procedure))>256*1024)throw Error('Procedure exceeds 256 KiB');}
+  catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,undefined,0,acquisitionCalls,purchaseCalls,`procedure-invalid: ${String(error instanceof Error?error.message:error).slice(0,200)}`,null,0,taskId,taskInputSha256);}
+  if(!contractMatches(procedure,task.version))return this.#refusal(task,snapshot,inputDigest,env.contract_digest,'incompatible-procedure-contract',sha(procedure),acquisitionCalls,purchaseCalls,taskId,taskInputSha256);
   if(artifact)memoryFor(artifact,this.access);
   const source=generateInventory({seed:task.seed,count:task.records}),service=createInventoryService({version:task.version,items:source,pageSize:task.pageSize});
   let connectorCalls=0;const underlying=registryFor(service),counted:Registry=Object.fromEntries(Object.entries(underlying).map(([id,operation])=>[id,async params=>{connectorCalls++;return operation(params);} ]));
   let execution:Awaited<ReturnType<typeof executeProcedure>>;
-  try{execution=await executeProcedure({capsule:procedure,input:task.version==='v1'?{category:task.category}:{kind:task.category},registry:counted,limits:{maxToolCalls:MAX_RECORDS+3,maxSteps:MAX_RECORDS*6+100,maxItems:MAX_RECORDS,maxBytes:4*1024*1024,maxDepth:8}});}
-  catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`runtime-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`);}
+  try{onStage('runtime');execution=await executeProcedure({capsule:procedure,input:task.version==='v1'?{category:task.category}:{kind:task.category},registry:counted,limits:{maxToolCalls:MAX_RECORDS+3,maxSteps:MAX_RECORDS*6+100,maxItems:MAX_RECORDS,maxBytes:4*1024*1024,maxDepth:8}});}
+  catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`runtime-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`,null,0,taskId,taskInputSha256);}
   let output:ReturnType<typeof verifyOutput>;
-  try{output=verifyOutput(task.version,execution.result,source,task.category);}
-  catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`oracle-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`,provenance,Array.isArray(execution.result)?execution.result.length:0);}
+  try{onStage('checker');output=verifyOutput(task.version,execution.result,source,task.category);}
+  catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`oracle-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`,provenance,Array.isArray(execution.result)?execution.result.length:0,taskId,taskInputSha256);}
   const verification=output.verification;
-  if(!verification.passed)return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`checker-failed: ${verification.reason??'oracle-verification-failed'}`,provenance,verification.actualCount??0);
+  if(!verification.passed)return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`checker-failed: ${verification.reason??'oracle-verification-failed'}`,provenance,verification.actualCount??0,taskId,taskInputSha256);
   if(!artifact){
-   try{const args={procedure,origin:acquisition!.origin,acquisitionPurchaseCalls:purchaseCalls,purchaseProvenance:provenance,validityMs:this.validityMs,version:task.version,contractDigest:env.contract_digest,access:this.access,source,result:output.checkerResult,rawResult:execution.result,category:task.category,expectedCount:verification.expectedCount??0,actualCount:verification.actualCount??0};artifact=this.admitArtifact?await this.admitArtifact(args):await this.#admit(args);}
-   catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`admission-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`,provenance,verification.actualCount??0);}
+   try{onStage('admission');const args={procedure,origin:acquisition!.origin,acquisitionPurchaseCalls:purchaseCalls,purchaseProvenance:provenance,validityMs:this.validityMs,version:task.version,contractDigest:env.contract_digest,access:this.access,source,result:output.checkerResult,rawResult:execution.result,category:task.category,expectedCount:verification.expectedCount??0,actualCount:verification.actualCount??0};artifact=this.admitArtifact?await this.admitArtifact(args):await this.#admit(args);}
+   catch(error){return this.#failed(task,snapshot,inputDigest,env.contract_digest,sha(procedure),connectorCalls,acquisitionCalls,purchaseCalls,`admission-failed: ${String(error instanceof Error?error.message:error).slice(0,200)}`,provenance,verification.actualCount??0,taskId,taskInputSha256);}
    snapshot.artifacts.push(artifact);
   }
   if(!wasReuse)memoryFor(artifact,this.access);
@@ -226,7 +233,7 @@ export class SyntheticInventoryCoordinator{
   artifact.nodes=graph.toNodeRows();artifact.edges=graph.toEdgeRows();
   const records=execution.result as RowV1[]|RowV2[],outputDigest=sha(records);
   const completed:StoredCoordinatorTask={taskId,contractVersion:task.version,contractDigest:env.contract_digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:wasReuse?'reused':'verified',procedureDigest:artifact.procedureDigest,capsuleDigest:artifact.capsuleDigest,inputDigest,outputDigest,actualCount:verification.actualCount??0,connectorCalls,acquisitionCalls,purchaseCalls,purchaseProvenance:artifact.purchaseProvenance};
-  snapshot.tasks.push(completed);const revision=await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});
+  snapshot.tasks.push(completed);const revision=await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks},{taskId,taskInputSha256});
   return {...completed,records:structuredClone(records),origin:artifact.origin,revision};
  }
  async #admit(args:{procedure:Procedure;origin:AcquisitionOrigin;acquisitionPurchaseCalls:number|null;purchaseProvenance:PurchaseProvenanceReference|null;validityMs:number;version:ContractVersion;contractDigest:string;access:Access;source:RowV1[];result:unknown;rawResult:unknown;category:string;expectedCount:number;actualCount:number}):Promise<StoredCoordinatorArtifact>{
@@ -244,15 +251,15 @@ export class SyntheticInventoryCoordinator{
   graph.addEdge({kind:'derived_from',from:{capsuleId,version:1},to:traceId});
   return {contractVersion:args.version,contractDigest:args.contractDigest,procedure:args.procedure,procedureDigest:sha(args.procedure),origin:args.origin,acquisitionPurchaseCalls:args.acquisitionPurchaseCalls,purchaseProvenance:args.purchaseProvenance,capsule,capsuleDigest:capsuleDigest(capsule),attestation:checked.attestation,authorPublicKey:authorPublicKey.export({type:'spki',format:'pem'}).toString(),checkerPublicKey:checkerPublicKey.export({type:'spki',format:'pem'}).toString(),verification:{passed:true,expectedCount:args.expectedCount,actualCount:args.actualCount,resultDigest:sha(args.rawResult),checkerResultDigest:sha(args.result),oracle:args.version==='v1'?'verifyInventoryResult':'verifyV2Result',checkerView:args.version==='v1'?'native-v1':'v2-normalized-to-v1'},nodes:graph.toNodeRows(),edges:graph.toEdgeRows()};
  }
- async #refusal(task:CoordinatorTask,snapshot:CoordinatorSnapshot,inputDigest:string,digest:string,reason:string,procedureDigest?:string,acquisitionCalls:0|1=0,purchaseCalls:number|null=0):Promise<CoordinatorTaskResult>{
+ async #refusal(task:CoordinatorTask,snapshot:CoordinatorSnapshot,inputDigest:string,digest:string,reason:string,procedureDigest?:string,acquisitionCalls:0|1=0,purchaseCalls:number|null=0,taskId:string=randomUUID(),taskInputSha256:string|null=null):Promise<CoordinatorTaskResult>{
   const artifact=snapshot.artifacts.find(item=>item.capsuleDigest===task.reuseCapsuleDigest)||snapshot.artifacts.find(item=>item.contractDigest===digest);
-  const refused:StoredCoordinatorTask={taskId:randomUUID(),contractVersion:task.version,contractDigest:digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:'refused',inputDigest,actualCount:0,connectorCalls:0,acquisitionCalls,purchaseCalls,purchaseProvenance:artifact?.purchaseProvenance??null,reason,...(procedureDigest?{procedureDigest}:{})};
-  snapshot.tasks.push(refused);const revision=await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});return {...refused,records:[],revision};
+  const refused:StoredCoordinatorTask={taskId,contractVersion:task.version,contractDigest:digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:'refused',inputDigest,actualCount:0,connectorCalls:0,acquisitionCalls,purchaseCalls,purchaseProvenance:artifact?.purchaseProvenance??null,reason,...(procedureDigest?{procedureDigest}:{})};
+  snapshot.tasks.push(refused);const revision=await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks},{taskId,taskInputSha256,failureStage:'refusal'});return {...refused,records:[],revision};
  }
- async #failed(task:CoordinatorTask,snapshot:CoordinatorSnapshot,inputDigest:string,digest:string,procedureDigest:string|undefined,connectorCalls:number,acquisitionCalls:0|1,purchaseCalls:number|null,reason:string,provenance:PurchaseProvenanceReference|null=null,actualCount=0):Promise<CoordinatorTaskResult>{
+ async #failed(task:CoordinatorTask,snapshot:CoordinatorSnapshot,inputDigest:string,digest:string,procedureDigest:string|undefined,connectorCalls:number,acquisitionCalls:0|1,purchaseCalls:number|null,reason:string,provenance:PurchaseProvenanceReference|null=null,actualCount=0,taskId:string=randomUUID(),taskInputSha256:string|null=null):Promise<CoordinatorTaskResult>{
   reason=reason.slice(0,256);
   const failureCode=reason.startsWith('acquisition-failed:')?'acquisition_failed':reason.startsWith('procedure-invalid:')?'procedure_invalid':reason.startsWith('runtime-failed:')?'runtime_failed':reason.startsWith('oracle-failed:')?'oracle_failed':reason.startsWith('admission-failed:')?'admission_failed':'checker_failed';
-  const failed:StoredCoordinatorTask={taskId:randomUUID(),contractVersion:task.version,contractDigest:digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:'failed',inputDigest,procedureDigest,actualCount,connectorCalls,acquisitionCalls,purchaseCalls,purchaseProvenance:provenance,failureCode,reason};
-  snapshot.tasks.push(failed);const revision=await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks});return {...failed,records:[],revision};
+  const failed:StoredCoordinatorTask={taskId,contractVersion:task.version,contractDigest:digest,seed:task.seed,records:task.records,pageSize:task.pageSize,category:task.category,status:'failed',inputDigest,procedureDigest,actualCount,connectorCalls,acquisitionCalls,purchaseCalls,purchaseProvenance:provenance,failureCode,reason};
+  snapshot.tasks.push(failed);const failureStage:DiagnosticStage=failureCode==='admission_failed'?'admission':failureCode==='checker_failed'||failureCode==='oracle_failed'?'checker':failureCode==='runtime_failed'?'runtime':failureCode==='procedure_invalid'?'procedure_validation':'acquisition';const revision=await saveSnapshot(this.store,this.access,snapshot.revision,{access:this.access,artifacts:snapshot.artifacts,tasks:snapshot.tasks},{taskId,taskInputSha256,failureStage});return {...failed,records:[],revision};
  }
 }
