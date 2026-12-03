@@ -1,0 +1,16 @@
+{
+  "state": "evaluated",
+  "success": true,
+  "connector_calls": 4,
+  "request_sha256": "778dee38dbb0838fb084b2d3e4feb41074aa038c9a7d3decbcd28bdece067bac",
+  "response_model": "qwen2.5-coder:7b",
+  "identity_valid": true,
+  "http_status": 200,
+  "done": true,
+  "prompt_eval_count": 743,
+  "eval_count": 343,
+  "total_duration_ns": 54338968313,
+  "wall_ms": 54339.928104000166,
+  "error": null,
+  "verification_reason": null
+}

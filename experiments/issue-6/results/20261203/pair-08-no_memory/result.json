@@ -1,0 +1,16 @@
+{
+  "state": "procedure_rejected",
+  "success": false,
+  "connector_calls": 0,
+  "request_sha256": "e8cf64ca97d1aa1595d319bce22c480bb485ca7dcad16c5f383ba0094a258b0c",
+  "response_model": "qwen2.5-coder:7b",
+  "identity_valid": true,
+  "http_status": 200,
+  "done": true,
+  "prompt_eval_count": 551,
+  "eval_count": 291,
+  "total_duration_ns": 46474810645,
+  "wall_ms": 46475.93299099989,
+  "error": "Unknown expression wrapper: cursor",
+  "verification_reason": null
+}

@@ -1,0 +1,16 @@
+{
+  "state": "procedure_rejected",
+  "success": false,
+  "connector_calls": 0,
+  "request_sha256": "a62cd906bbea2243d6c6c906effa63d9e9fc1e13252d250bbd9cf9c787b44e00",
+  "response_model": "qwen2.5-coder:7b",
+  "identity_valid": true,
+  "http_status": 200,
+  "done": true,
+  "prompt_eval_count": 589,
+  "eval_count": 399,
+  "total_duration_ns": 63040240383,
+  "wall_ms": 63041.10223000031,
+  "error": "Unknown expression wrapper: map",
+  "verification_reason": null
+}

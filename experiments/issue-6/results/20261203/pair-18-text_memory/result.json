@@ -1,0 +1,16 @@
+{
+  "state": "procedure_rejected",
+  "success": false,
+  "connector_calls": 0,
+  "request_sha256": "dd0be6ad194b6de673e5e87f04306d511948c48a98b2ec2ab5a53f77a85e7b4c",
+  "response_model": "qwen2.5-coder:7b",
+  "identity_valid": true,
+  "http_status": 200,
+  "done": true,
+  "prompt_eval_count": 589,
+  "eval_count": 285,
+  "total_duration_ns": 43275494872,
+  "wall_ms": 43276.683395000175,
+  "error": "Expression must have exactly one wrapper",
+  "verification_reason": null
+}

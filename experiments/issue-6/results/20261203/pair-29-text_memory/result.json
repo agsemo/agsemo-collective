@@ -1,0 +1,16 @@
+{
+  "state": "procedure_rejected",
+  "success": false,
+  "connector_calls": 0,
+  "request_sha256": "e15cce50aa048c895cc94cf18042f71686bd38a1563331cb6203c767f34ff77a",
+  "response_model": "qwen2.5-coder:7b",
+  "identity_valid": true,
+  "http_status": 200,
+  "done": true,
+  "prompt_eval_count": 589,
+  "eval_count": 439,
+  "total_duration_ns": 73107787055,
+  "wall_ms": 73109.15863499977,
+  "error": "Invalid predicate",
+  "verification_reason": null
+}

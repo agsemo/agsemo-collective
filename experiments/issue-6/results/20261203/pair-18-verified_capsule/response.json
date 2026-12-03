@@ -1,0 +1,16 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "created_at": "2026-12-03T22:15:27.499429825Z",
+  "message": {
+    "role": "assistant",
+    "content": "{\n  \"steps\": [\n    {\n      \"op\": \"set\",\n      \"name\": \"cursor\",\n      \"value\": {\"literal\": null}\n    },\n    {\n      \"op\": \"set\",\n      \"name\": \"events\",\n      \"value\": {\"literal\": []}\n    },\n    {\n      \"op\": \"repeat_until\",\n      \"max_iterations\": 100,\n      \"steps\": [\n        {\n          \"op\": \"set\",\n          \"name\": \"resume\",\n          \"value\": {\"literal\": null}\n        },\n        {\n          \"op\": \"repeat_until\",\n          \"max_iterations\": 5,\n          \"steps\": [\n            {\n              \"op\": \"call\",\n              \"operation_id\": \"events.read\",\n              \"params\": {\n                \"object\": {\n                  \"cursor\": {\"ref\": [\"state\", \"cursor\"]},\n                  \"resume_token\": {\"ref\": [\"state\", \"resume\"]}\n                }\n              },\n              \"save_as\": \"attempt\"\n            },\n            {\n              \"op\": \"set\",\n              \"name\": \"resume\",\n              \"value\": {\"ref\": [\"results\", \"attempt\", \"resume_token\"]}\n            },\n            {\n              \"op\": \"set\",\n              \"name\": \"page\",\n              \"value\": {\"ref\": [\"results\", \"attempt\"]}\n            }\n          ],\n          \"until\": {\n            \"eq\": [\n              {\"ref\": [\"results\", \"attempt\", \"status\"]},\n              {\"literal\": \"ok\"}\n            ]\n          }\n        },\n        {\n          \"op\": \"append\",\n          \"name\": \"events\",\n          \"value\": {\"ref\": [\"state\", \"page\", \"events\"]}\n        },\n        {\n          \"op\": \"set\",\n          \"name\": \"cursor\",\n          \"value\": {\"ref\": [\"state\", \"page\", \"next_cursor\"]}\n        }\n      ],\n      \"until\": {\n        \"eq\": [\n          {\"ref\": [\"state\", \"cursor\"]},\n          {\"literal\": null}\n        ]\n      }\n    },\n    {\n      \"op\": \"return\",\n      \"value\": {\"ref\": [\"state\", \"events\"]}\n    }\n  ]\n}"
+  },
+  "done": true,
+  "done_reason": "stop",
+  "total_duration": 71013467645,
+  "load_duration": 167815287,
+  "prompt_eval_count": 796,
+  "prompt_eval_duration": 3004694950,
+  "eval_count": 442,
+  "eval_duration": 58261347218
+}

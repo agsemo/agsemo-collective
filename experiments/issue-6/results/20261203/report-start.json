@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "status": "running",
+  "created_at": "2026-12-03T21:21:25.044Z",
+  "protocol_sha256": "a6fa343fd145ec643d0ba4a62b57bb958e434f2e7165c76c07ecdced3b34fb48",
+  "source_revision": "52df87c70d99056464007727a23aa661bfa8e1a0",
+  "source_dirty": true,
+  "source_status": [
+    "?? node_modules",
+    "?? preregistration-v1.md",
+    "?? scripts/model-pair-multifamily.mts",
+    "?? src/model-pair-families.mts",
+    "?? src/model-pair-multifamily.mts",
+    "?? test/model-pair-families.test.mts",
+    "?? test/model-pair-multifamily.test.mts"
+  ],
+  "source_sha256": {
+    "src/model-pair-families.mts": "eb0d85416f161973256020acd4d98c541b442a04386dacee0928d3a847bb0bc8",
+    "test/model-pair-families.test.mts": "bfb3b460f5382409783b74f9c4172bc71d4de73a678eb239ab9d89cc72197539",
+    "src/model-pair-multifamily.mts": "1ef5ba11562da2137337361e19dd60c3e3e59da049153a0d269eeb90e52bc266",
+    "test/model-pair-multifamily.test.mts": "10e5b86efc0f54a1fe9cecbc4a77cc83baec2480f69e7e3260b18f0d2d968013",
+    "scripts/model-pair-multifamily.mts": "2ea1f6c99b5a3da9720f839df766f416af5cea891c21457053c37467a2504a75"
+  },
+  "node_version": "v24.21.0",
+  "model": "qwen2.5-coder:7b",
+  "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+  "task_count": 30,
+  "arms": [
+    "no_memory",
+    "text_memory",
+    "verified_capsule"
+  ],
+  "usage": {
+    "no_memory": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "duration_ns": 0,
+      "all_reported": true
+    },
+    "text_memory": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "duration_ns": 0,
+      "all_reported": true
+    },
+    "verified_capsule": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "duration_ns": 0,
+      "all_reported": true
+    }
+  },
+  "pairs_requested": 30,
+  "pairs_attempted": 0,
+  "stop_reason": null
+}

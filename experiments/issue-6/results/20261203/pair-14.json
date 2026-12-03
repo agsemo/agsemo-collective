@@ -1,0 +1,61 @@
+{
+  "index": 13,
+  "task_id": "schema-4",
+  "family": "schema-transformation",
+  "task_sha256": "05b75ad58715f4b5c2179955944fe257dba52eb0fe4cd8a86f101ab36173efca",
+  "order": [
+    "no_memory",
+    "text_memory",
+    "verified_capsule"
+  ],
+  "arms": {
+    "no_memory": {
+      "state": "procedure_rejected",
+      "success": false,
+      "connector_calls": 0,
+      "request_sha256": "816c01e2b2f3aba62c1fc853daa3f78c8d39d50aa2d7d6049a064441959a72a3",
+      "response_model": "qwen2.5-coder:7b",
+      "identity_valid": true,
+      "http_status": 200,
+      "done": true,
+      "prompt_eval_count": 551,
+      "eval_count": 291,
+      "total_duration_ns": 45983164029,
+      "wall_ms": 45984.2529529999,
+      "error": "Unknown expression wrapper: cursor",
+      "verification_reason": null
+    },
+    "text_memory": {
+      "state": "procedure_rejected",
+      "success": false,
+      "connector_calls": 0,
+      "request_sha256": "5bfbb253f24d1cc281227615611f827dc8c1059b877273da13da3e87339f7997",
+      "response_model": "qwen2.5-coder:7b",
+      "identity_valid": true,
+      "http_status": 200,
+      "done": true,
+      "prompt_eval_count": 589,
+      "eval_count": 312,
+      "total_duration_ns": 48048801068,
+      "wall_ms": 48049.91717300005,
+      "error": "Expression must have exactly one wrapper",
+      "verification_reason": null
+    },
+    "verified_capsule": {
+      "state": "evaluated",
+      "success": true,
+      "connector_calls": 4,
+      "request_sha256": "778dee38dbb0838fb084b2d3e4feb41074aa038c9a7d3decbcd28bdece067bac",
+      "response_model": "qwen2.5-coder:7b",
+      "identity_valid": true,
+      "http_status": 200,
+      "done": true,
+      "prompt_eval_count": 743,
+      "eval_count": 343,
+      "total_duration_ns": 54338968313,
+      "wall_ms": 54339.928104000166,
+      "error": null,
+      "verification_reason": null
+    }
+  }
+}
