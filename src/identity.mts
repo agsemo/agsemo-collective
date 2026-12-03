@@ -1,5 +1,6 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
-export interface Principal {tenant:string;collective:string;agent:string;scopes:ReadonlyArray<'tasks:write'|'tasks:read'>}
+export type Scope='tasks:write'|'tasks:read'|'execution:demo'|'execution:scenario';
+export interface Principal {tenant:string;collective:string;agent:string;scopes:ReadonlyArray<Scope>}
 export interface Credential {token:string;principal:Principal;expiresAt:string}
 export function identityResolver(credentials:Credential[]):(authorization:string|undefined)=>Principal|null {
  const entries=credentials.map(c=>{
@@ -20,7 +21,7 @@ export function parseCredentials(input:unknown):Credential[] {
   const value=c as Record<string,unknown>,p=value.principal;
   if(typeof value.token!=='string'||typeof value.expiresAt!=='string'||!p||typeof p!=='object')throw Error('Invalid credential');
   const principal=p as Record<string,unknown>;
-  if(typeof principal.tenant!=='string'||typeof principal.collective!=='string'||typeof principal.agent!=='string'||!Array.isArray(principal.scopes)||!principal.scopes.every(s=>s==='tasks:read'||s==='tasks:write'))throw Error('Invalid principal');
+  if(typeof principal.tenant!=='string'||typeof principal.collective!=='string'||typeof principal.agent!=='string'||!Array.isArray(principal.scopes)||!principal.scopes.every(s=>s==='tasks:read'||s==='tasks:write'||s==='execution:demo'||s==='execution:scenario'))throw Error('Invalid principal');
   return {token:value.token,expiresAt:value.expiresAt,principal:{tenant:principal.tenant,collective:principal.collective,agent:principal.agent,scopes:principal.scopes}};
  });
 }
