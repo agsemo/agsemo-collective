@@ -29,7 +29,7 @@ export function createApp({storage,credentials=[]}:{storage?:MemoryStorage;crede
      let body='';for await(const chunk of req){body+=chunk.toString();if(Buffer.byteLength(body)>16384)return send(413,{error:'Payload too large'});}
      let payload:unknown;try{payload=JSON.parse(body);}catch{return send(400,{error:'Invalid JSON'});}
      const key=req.headers['idempotency-key'];const operation=await tasks.submit(principal,typeof key==='string'?key:undefined,payload);
-     return send(202,{operation_id:operation.operation_id,task_id:operation.task_id,state:operation.state});
+     return send(202,{operation_id:operation.operation_id,task_id:operation.task_id,state:operation.state,execution_contract:operation.execution_contract});
     }
     const match=req.url.match(/^\/v1\/(?:operations|tasks)\/([a-zA-Z0-9-]+)$/);
     if(req.method==='GET'&&match)return send(200,await tasks.get(principal,match[1]));

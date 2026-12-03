@@ -2,6 +2,7 @@ import type {Credential} from '../src/identity.mts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createApp} from '../src/server.mts';
+import {currentExecutionContract} from '../src/task-contract.mts';
 test('HTTP demo serves evidence and rejects cross-origin writes',async()=>{
  const server=createApp();await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
  const address=server.address();assert.ok(address&&typeof address!=='string');
@@ -22,6 +23,7 @@ test('scoped HTTP task API accepts once and hides operations from other tenants'
  try {
   const request={method:'POST',headers:{authorization:'Bearer '+credentials[0].token,'content-type':'application/json','idempotency-key':'task-1'},body:JSON.stringify({kind:'inventory-transfer'})};
   const response=await fetch(base+'/v1/tasks',request);assert.equal(response.status,202);const op=await response.json();
+  assert.deepEqual(op.execution_contract,currentExecutionContract());
   assert.equal((await (await fetch(base+'/v1/tasks',request)).json()).operation_id,op.operation_id);
   assert.equal((await fetch(base+'/v1/operations/'+op.operation_id,{headers:{authorization:'Bearer '+credentials[1].token}})).status,404);
   assert.equal((await fetch(base+'/v1/tasks',{...request,headers:{'content-type':'application/json'}})).status,401);

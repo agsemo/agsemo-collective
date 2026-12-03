@@ -26,6 +26,7 @@ test('PostgreSQL enforces tenant isolation, immutable versions and durable revoc
   await admin.query("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='collective_app_test') THEN CREATE ROLE collective_app_test LOGIN PASSWORD 'collective_app_test' NOSUPERUSER NOBYPASSRLS; END IF; END $$");
   await admin.query(await readFile(new URL('../../migrations/003_tasks.sql',import.meta.url),'utf8'));
   await admin.query(await readFile(new URL('../../migrations/005_task_leases.sql',import.meta.url),'utf8'));
+  await admin.query(await readFile(new URL('../../migrations/008_task_execution_contract.sql',import.meta.url),'utf8'));
   await admin.query('GRANT USAGE ON SCHEMA public TO collective_app_test');
   await admin.query('GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO collective_app_test');
   await admin.query('COMMIT');
