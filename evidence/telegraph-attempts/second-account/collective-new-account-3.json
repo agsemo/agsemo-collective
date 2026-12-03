@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "operation_id": "collective-new-account-3",
+  "job_id": null,
+  "state": "unknown",
+  "request_hash": "9a491c728be04cbbceeb1f9c44a1c12548093322210068119c48a66d057a81d8",
+  "cap_micro_usdc": 300000,
+  "created_at": "2026-12-01T22:01:20.888Z",
+  "http_status": 504,
+  "response_status": null,
+  "reported_cost_usd": null,
+  "cost_known": false,
+  "settlement": "unverified",
+  "network_label": "testnet",
+  "network_label_source": "operator_supplied",
+  "answer": null,
+  "answer_sha256": null,
+  "limitations": [
+    "Derived from a local purchase journal entry, not a provider receipt.",
+    "Does not prove that settlement occurred; settlement is unverified.",
+    "Does not prove that the answer was used or executed.",
+    "cap_micro_usdc is the reserved budget cap, not an observed cost.",
+    "reported_cost_usd is the provider-reported value; null means unknown, not zero."
+  ]
+}

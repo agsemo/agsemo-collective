@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "operation_id": "collective-live-1",
+  "job_id": "b696c855-e08b-4d8b-8cbc-25941e7b5b92",
+  "state": "delivered",
+  "request_hash": "f0e3b2d87d9be2b158c89cc0bad19432bf5541b9f55c34066288002ddbc64309",
+  "cap_micro_usdc": 300000,
+  "created_at": "2026-12-01T19:20:02.700Z",
+  "http_status": 200,
+  "response_status": "complete",
+  "reported_cost_usd": null,
+  "cost_known": false,
+  "settlement": "unverified",
+  "network_label": "testnet",
+  "network_label_source": "operator_supplied",
+  "answer": "{\"steps\":[{\"op\":\"call\",\"operation_id\":\"inventory.list\",\"params\":{\"object\":{\"cursor\":{\"literal\":null}},\"save_as\":\"page\"},{\"op\":\"set\",\"name\":\"records\",\"value\":{\"ref\":[\"results\",\"page\",\"data\"]}},{\"op\":\"repeat_until\",\"max_iterations\":100,\"steps\":[{\"op\":\"call\",\"operation_id\":\"inventory.list\",\"params\":{\"object\":{\"cursor\":{\"ref\":[\"results\",\"page\",\"next_cursor\"]}}},\"save_as\":\"page\"},{\"op\":\"append\",\"name\":\"records\",\"value\":{\"ref\":[\"results\",\"page\",\"data\"]},\"max_items\":1000}],\"until\":{\"neq\":[{\"ref\":[\"results\",\"page\",\"next_cursor\"]},{\"literal\":null}]}},{\"op\":\"return\",\"value\":{\"ref\":[\"state\",\"records\"]}}]}",
+  "answer_sha256": "21c24624cf94212fd4546d031c8b28a71052c50a75c2549faa262578f421a566",
+  "limitations": [
+    "Derived from a local purchase journal entry, not a provider receipt.",
+    "Does not prove that settlement occurred; settlement is unverified.",
+    "Does not prove that the answer was used or executed.",
+    "cap_micro_usdc is the reserved budget cap, not an observed cost.",
+    "reported_cost_usd is the provider-reported value; null means unknown, not zero."
+  ]
+}

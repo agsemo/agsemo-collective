@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "operation_id": "collective-new-account-3",
+  "request_sha256": "9a491c728be04cbbceeb1f9c44a1c12548093322210068119c48a66d057a81d8",
+  "decision": {
+    "action": "buy",
+    "reasons": [
+      "no-usable-knowledge",
+      "purchase-within-budget"
+    ],
+    "costs": {
+      "explore": null,
+      "revalidate": null,
+      "buy": 300000,
+      "budgetRemaining": 3000000,
+      "affordable": {
+        "explore": false,
+        "revalidate": false,
+        "buy": true
+      }
+    },
+    "inputs": {
+      "max_micro_usdc": 300000,
+      "budget_micro_usdc": 3000000,
+      "kill_switch": false
+    }
+  },
+  "settlement": "unverified",
+  "labels": [
+    "synthetic data",
+    "same operator",
+    "testnet"
+  ],
+  "job_id": null,
+  "purchase_state": "unknown",
+  "http_status": 504,
+  "outcome": "delivery_unresolved",
+  "failure": {
+    "phase": "delivery",
+    "error_type": "DeliveryUnresolved",
+    "reason": "Purchase state is unknown; not confirmed"
+  },
+  "answer_sha256": null,
+  "reported_cost_usd": null,
+  "purchase_attempts": 1,
+  "transfer": null,
+  "local_exploration": null,
+  "used_purchased_content": false,
+  "events": [
+    {
+      "type": "decision",
+      "action": "buy",
+      "reason": "no-usable-knowledge, purchase-within-budget"
+    },
+    {
+      "type": "purchase_requested"
+    },
+    {
+      "type": "purchase_returned",
+      "state": "unknown"
+    },
+    {
+      "type": "delivery_unresolved",
+      "state": "unknown"
+    },
+    {
+      "type": "outcome",
+      "reason": "delivery_unresolved"
+    }
+  ],
+  "operator_observed_duration_ms": 60302
+}

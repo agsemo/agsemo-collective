@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "operation_id": "collective-live-3",
+  "request_sha256": "596e0756cc50a03dfc424908a27aad785f189f3a5f201515a01f4ca7d63c8dc6",
+  "decision": {
+    "action": "buy",
+    "reasons": [
+      "no-usable-knowledge",
+      "purchase-within-budget"
+    ],
+    "costs": {
+      "explore": null,
+      "revalidate": null,
+      "buy": 300000,
+      "budgetRemaining": 900000,
+      "affordable": {
+        "explore": false,
+        "revalidate": false,
+        "buy": true
+      }
+    },
+    "inputs": {
+      "max_micro_usdc": 300000,
+      "budget_micro_usdc": 900000,
+      "kill_switch": false
+    }
+  },
+  "settlement": "unverified",
+  "labels": [
+    "synthetic data",
+    "same operator",
+    "testnet"
+  ],
+  "job_id": "39437ebc-22a6-4a34-81ff-04976cd9ed14",
+  "purchase_state": "delivered",
+  "http_status": 200,
+  "outcome": "delivery_unresolved",
+  "failure": {
+    "phase": "delivery",
+    "error_type": "DeliveryUnresolved",
+    "reason": "Provider response is not complete"
+  },
+  "answer_sha256": null,
+  "reported_cost_usd": 0.01,
+  "purchase_attempts": 1,
+  "transfer": null,
+  "local_exploration": null,
+  "used_purchased_content": false,
+  "events": [
+    {
+      "type": "decision",
+      "action": "buy",
+      "reason": "no-usable-knowledge, purchase-within-budget"
+    },
+    {
+      "type": "purchase_requested"
+    },
+    {
+      "type": "purchase_returned",
+      "state": "delivered"
+    },
+    {
+      "type": "delivery_unresolved",
+      "state": "delivered"
+    },
+    {
+      "type": "outcome",
+      "reason": "delivery_unresolved"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "authorized_total_test_usdc": 2,
+  "authorization": "User confirmed total budget 2 test USDC",
+  "new_account_reserved_micro_usdc": 1200000,
+  "previous_account_reserved_micro_usdc": 1200000,
+  "conservative_remaining_micro_usdc": 0,
+  "accounting_observed_test_usdc": 0.02,
+  "new_account_unpriced_jobs": 2,
+  "unknown_is_not_zero": true,
+  "combined_reserved_micro_usdc": 2400000,
+  "reason": "Two additional earlier-account operations arrived after initial budget accounting, no further purchases until reconciliation, reserved caps do not equal actual spend"
+}

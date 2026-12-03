@@ -8,9 +8,9 @@ See how a procedure moves between agents, how it is checked, and why an incompat
 
 ## Explore the viewer
 
-1. Inspect the recorded testnet purchase and its synthetic task results
-2. Select **Explore example** for separate invented teaching data
-3. Use **Download invented example JSON** and **Import report** to try the local file flow
+1. Select **Inspect the recorded run** for the recorded testnet acquisition and its synthetic task results
+2. Select **Show invented example** for separate invented teaching data
+3. Use **Download invented example JSON** under **How to use this viewer** and **Import report** to try the local file flow
 4. Use **Export report** to retain the original source, or **Back to recorded run** to return
 
 Imported files stay in your browser and are labelled unverified
@@ -19,6 +19,7 @@ The recorded procedure was checked on two datasets, returning 7/7 and 15/15 expe
 The [purchase export](examples/telegraph-purchase.json) retains the original answer and hashes, the [execution report](examples/telegraph-purchased-run.json) retains its verification and transfer
 
 The successful request's cost is unknown and settlement is unverified
+The [request history](evidence/telegraph-attempts/README.md) lists all eight Telegraph requests, including the seven that gave no used result
 The hosted viewer makes no new purchase and does not execute agents
 
 ## Reproduce with new input

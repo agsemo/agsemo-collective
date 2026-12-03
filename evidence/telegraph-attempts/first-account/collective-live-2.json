@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "operation_id": "collective-live-2",
+  "job_id": "7694b5ce-5e1f-4ecb-9a7c-60cd31d178bb",
+  "state": "delivered",
+  "request_hash": "f0e3b2d87d9be2b158c89cc0bad19432bf5541b9f55c34066288002ddbc64309",
+  "cap_micro_usdc": 300000,
+  "created_at": "2026-12-01T19:26:02.851Z",
+  "http_status": 200,
+  "response_status": "complete",
+  "reported_cost_usd": null,
+  "cost_known": false,
+  "settlement": "unverified",
+  "network_label": "testnet",
+  "network_label_source": "operator_supplied",
+  "answer": "{\"steps\":[{\"op\":\"call\",\"operation_id\":\"inventory.list\",\"params\":{\"object\":{\"cursor\":{\"literal\":null}},\"save_as\":\"page\"},{\"op\":\"set\",\"name\":\"all_records\",\"value\":{\"object\":{\"data\":{\"ref\":[\"results\",\"page\",\"data\"]}}},\"name\":\"all_records\"},{\"op\":\"repeat_until\",\"max_iterations\":100,\"steps\":[{\"op\":\"call\",\"operation_id\":\"inventory.list\",\"params\":{\"object\":{\"cursor\":{\"ref\":[\"results\",\"page\",\"next_cursor\"]}}},\"save_as\":\"page\"},{\"op\":\"append\",\"name\":\"all_records\",\"value\":{\"object\":{\"data\":{\"ref\":[\"results\",\"page\",\"data\"]}}},\"max_items\":1000}],\"until\":{\"neq\":[{\"ref\":[\"results\",\"page\",\"next_cursor\"]},{\"literal\":null}]}},{\"op\":\"call\",\"operation_id\":\"inventory.filter\",\"params\":{\"object\":{\"rows\":{\"ref\":[\"state\",\"all_records\",\"data\"]},\"category\":{\"ref\":[\"input\",\"category\"]}}},\"save_as\":\"filtered\"},{\"op\":\"return\",\"value\":{\"ref\":[\"results\",\"filtered\"]}}]}",
+  "answer_sha256": "bebcd081e95fa07dd67bbfbf52f03b9f88f1d1d1ae012a387e9fc58c901dfdb8",
+  "limitations": [
+    "Derived from a local purchase journal entry, not a provider receipt.",
+    "Does not prove that settlement occurred; settlement is unverified.",
+    "Does not prove that the answer was used or executed.",
+    "cap_micro_usdc is the reserved budget cap, not an observed cost.",
+    "reported_cost_usd is the provider-reported value; null means unknown, not zero."
+  ]
+}

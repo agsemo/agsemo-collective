@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "operation_id": "collective-new-account-2",
+  "job_id": "4db0a506-2f55-4f10-9a65-d2ee2ac04ee2",
+  "state": "delivered",
+  "request_hash": "2aab2c7e301cd1c617b984523a25e8cedf54bff812f77d59d26b682cc0427631",
+  "cap_micro_usdc": 300000,
+  "created_at": "2026-12-01T21:59:50.414Z",
+  "http_status": 200,
+  "response_status": "complete",
+  "reported_cost_usd": 0.01,
+  "cost_known": true,
+  "settlement": "unverified",
+  "network_label": "testnet",
+  "network_label_source": "operator_supplied",
+  "answer": "SET cursor null\nSET all_records []\nREPEAT 100\nCALL page inventory.list cursor=state.cursor\nCALL filtered inventory.filter rows=results.page.data category=input.category\nAPPEND all_records results.filtered 1000\nUNTIL EQ results.page.next_cursor null\nSET cursor results.page.next_cursor\nRETURN state.all_records",
+  "answer_sha256": "44a4e6eed65b08ab58c4c4e99090539286ea2fdbe3317b73ce0a2ecd950c0a3f",
+  "limitations": [
+    "Derived from a local purchase journal entry, not a provider receipt.",
+    "Does not prove that settlement occurred; settlement is unverified.",
+    "Does not prove that the answer was used or executed.",
+    "cap_micro_usdc is the reserved budget cap, not an observed cost.",
+    "reported_cost_usd is the provider-reported value; null means unknown, not zero."
+  ]
+}

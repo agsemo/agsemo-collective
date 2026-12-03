@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "operation_id": "collective-live-3",
+  "job_id": "39437ebc-22a6-4a34-81ff-04976cd9ed14",
+  "state": "delivered",
+  "request_hash": "596e0756cc50a03dfc424908a27aad785f189f3a5f201515a01f4ca7d63c8dc6",
+  "cap_micro_usdc": 300000,
+  "created_at": "2026-12-01T21:55:56.662Z",
+  "http_status": 200,
+  "response_status": "failed",
+  "reported_cost_usd": 0.01,
+  "cost_known": true,
+  "settlement": "unverified",
+  "network_label": "testnet",
+  "network_label_source": "operator_supplied",
+  "answer": "SET cursor null\nSET results []\nREPEAT 100\nCALL page inventory.list cursor=state.cursor\nCALL filtered inventory.filter rows=results.page.data category=input.category\nAPPEND results results.filtered 1000\nUNTIL EQ results.page.next_cursor null\nRETURN state.results\n\nStill needed: a valid program using only the allowed instructions and connectors.",
+  "answer_sha256": "2dee4a861622f4edf525887b1d40841ab75fc3924241c978ca80b72cb220e626",
+  "limitations": [
+    "Derived from a local purchase journal entry, not a provider receipt.",
+    "Does not prove that settlement occurred; settlement is unverified.",
+    "Does not prove that the answer was used or executed.",
+    "cap_micro_usdc is the reserved budget cap, not an observed cost.",
+    "reported_cost_usd is the provider-reported value; null means unknown, not zero."
+  ]
+}

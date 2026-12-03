@@ -1,0 +1,11 @@
+{
+  "observed_at": "2026-12-01T22:04:49.423Z",
+  "http_status": 200,
+  "body": {
+    "effectiveBalance": "4.98",
+    "escrowBalance": "5",
+    "agentDebt": "0",
+    "unbilled": "0.02",
+    "withdrawal": null
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "observed_at": "2026-12-01T22:04:49.991Z",
+  "http_status": 200,
+  "body": {
+    "jobs": [
+      {
+        "id": "51591780-210b-4198-982f-90a1cbe63ef4",
+        "status": "completed",
+        "outcome": "complete",
+        "usageKind": "testnet",
+        "paymentMethod": "escrow",
+        "network": "evm",
+        "costUsd": null,
+        "startedAt": "2026-12-01T22:03:45.963Z"
+      },
+      {
+        "id": "5889edd6-b413-4fc2-8a5f-5d85ae1bf7fe",
+        "status": "failed",
+        "outcome": "failed",
+        "usageKind": "testnet",
+        "paymentMethod": "escrow",
+        "network": "evm",
+        "costUsd": 0.01,
+        "startedAt": "2026-12-01T22:01:21.158Z"
+      },
+      {
+        "id": "4db0a506-2f55-4f10-9a65-d2ee2ac04ee2",
+        "status": "completed",
+        "outcome": "complete",
+        "usageKind": "testnet",
+        "paymentMethod": "escrow",
+        "network": "evm",
+        "costUsd": 0.01,
+        "startedAt": "2026-12-01T21:59:50.641Z"
+      },
+      {
+        "id": "16da9606-0be4-4f9e-af64-7e6d05cb2cff",
+        "status": "completed",
+        "outcome": "complete",
+        "usageKind": "testnet",
+        "paymentMethod": "escrow",
+        "network": "evm",
+        "costUsd": null,
+        "startedAt": "2026-12-01T21:58:47.998Z"
+      }
+    ],
+    "totals": [
+      {
+        "usageKind": "testnet",
+        "jobs": 4,
+        "costUsd": 0.02,
+        "unpricedJobs": 2
+      }
+    ]
+  }
+}

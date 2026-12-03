@@ -1,0 +1,614 @@
+{
+  "schema_version": 1,
+  "operation_id": "collective-new-account-4",
+  "request_sha256": "43468cea7307cf9058cab027e5f0bc70a8a20cebd33019868cd5091a781f1aba",
+  "decision": {
+    "action": "buy",
+    "reasons": [
+      "no-usable-knowledge",
+      "purchase-within-budget"
+    ],
+    "costs": {
+      "explore": null,
+      "revalidate": null,
+      "buy": 300000,
+      "budgetRemaining": 3000000,
+      "affordable": {
+        "explore": false,
+        "revalidate": false,
+        "buy": true
+      }
+    },
+    "inputs": {
+      "max_micro_usdc": 300000,
+      "budget_micro_usdc": 3000000,
+      "kill_switch": false
+    }
+  },
+  "settlement": "unverified",
+  "labels": [
+    "synthetic data",
+    "same operator",
+    "testnet"
+  ],
+  "job_id": "51591780-210b-4198-982f-90a1cbe63ef4",
+  "purchase_state": "delivered",
+  "http_status": 200,
+  "outcome": "purchased_procedure_rejected",
+  "failure": {
+    "phase": "parse",
+    "error_type": "Error",
+    "reason": "Delivered answer is not a valid bounded procedure"
+  },
+  "answer_sha256": "998d64a5f753fca49b9238214cd0a007b4a436f4992a9c97c354b0f6ae23b4ec",
+  "reported_cost_usd": null,
+  "purchase_attempts": 1,
+  "transfer": null,
+  "local_exploration": {
+    "used_purchased_content": false,
+    "procedure_origin": "Built-in procedure authored in code, not discovered by a model or purchased",
+    "report": {
+      "run_id": "456ed8a3-622d-4953-80a2-75ec8414115d",
+      "created_at": "2026-12-01T22:03:57.623Z",
+      "mode": "synthetic",
+      "storage": "ephemeral",
+      "origin": "Curated procedure executed on synthetic inventory data",
+      "provider_evidence": null,
+      "affiliation": "A and B are software roles operated by the same team",
+      "limitations": [
+        "Procedure is authored in code, not discovered by a model",
+        "No model baseline or measured learning benefit",
+        "No live Telegraph purchase in this run"
+      ],
+      "agents": [
+        {
+          "agent": "A",
+          "task": "Export every fire record without losses or duplicates",
+          "dataset_size": 11,
+          "page_size": 3,
+          "records": [
+            {
+              "id": "source-1",
+              "category": "fire",
+              "value": 17
+            },
+            {
+              "id": "source-2",
+              "category": "fire",
+              "value": 34
+            },
+            {
+              "id": "source-4",
+              "category": "fire",
+              "value": 25
+            },
+            {
+              "id": "source-5",
+              "category": "fire",
+              "value": 42
+            },
+            {
+              "id": "source-7",
+              "category": "fire",
+              "value": 33
+            },
+            {
+              "id": "source-8",
+              "category": "fire",
+              "value": 7
+            },
+            {
+              "id": "source-10",
+              "category": "fire",
+              "value": 41
+            }
+          ],
+          "trace": {
+            "calls": 5,
+            "steps": 17
+          },
+          "verification": {
+            "passed": true,
+            "expectedCount": 7,
+            "actualCount": 7,
+            "reason": null
+          },
+          "duration_ms": 17.99
+        },
+        {
+          "agent": "B",
+          "task": "Export every fire record without losses or duplicates",
+          "dataset_size": 23,
+          "page_size": 4,
+          "records": [
+            {
+              "id": "transfer-1",
+              "category": "fire",
+              "value": 17
+            },
+            {
+              "id": "transfer-2",
+              "category": "fire",
+              "value": 34
+            },
+            {
+              "id": "transfer-4",
+              "category": "fire",
+              "value": 25
+            },
+            {
+              "id": "transfer-5",
+              "category": "fire",
+              "value": 42
+            },
+            {
+              "id": "transfer-7",
+              "category": "fire",
+              "value": 33
+            },
+            {
+              "id": "transfer-8",
+              "category": "fire",
+              "value": 7
+            },
+            {
+              "id": "transfer-10",
+              "category": "fire",
+              "value": 41
+            },
+            {
+              "id": "transfer-11",
+              "category": "fire",
+              "value": 15
+            },
+            {
+              "id": "transfer-13",
+              "category": "fire",
+              "value": 6
+            },
+            {
+              "id": "transfer-14",
+              "category": "fire",
+              "value": 23
+            },
+            {
+              "id": "transfer-16",
+              "category": "fire",
+              "value": 14
+            },
+            {
+              "id": "transfer-17",
+              "category": "fire",
+              "value": 31
+            },
+            {
+              "id": "transfer-19",
+              "category": "fire",
+              "value": 22
+            },
+            {
+              "id": "transfer-20",
+              "category": "fire",
+              "value": 39
+            },
+            {
+              "id": "transfer-22",
+              "category": "fire",
+              "value": 30
+            }
+          ],
+          "trace": {
+            "calls": 7,
+            "steps": 23
+          },
+          "verification": {
+            "passed": true,
+            "expectedCount": 15,
+            "actualCount": 15,
+            "reason": null
+          },
+          "duration_ms": 1.36
+        }
+      ],
+      "inputs": {
+        "A": [
+          {
+            "id": "source-0",
+            "category": "water",
+            "value": 0
+          },
+          {
+            "id": "source-1",
+            "category": "fire",
+            "value": 17
+          },
+          {
+            "id": "source-2",
+            "category": "fire",
+            "value": 34
+          },
+          {
+            "id": "source-3",
+            "category": "water",
+            "value": 8
+          },
+          {
+            "id": "source-4",
+            "category": "fire",
+            "value": 25
+          },
+          {
+            "id": "source-5",
+            "category": "fire",
+            "value": 42
+          },
+          {
+            "id": "source-6",
+            "category": "water",
+            "value": 16
+          },
+          {
+            "id": "source-7",
+            "category": "fire",
+            "value": 33
+          },
+          {
+            "id": "source-8",
+            "category": "fire",
+            "value": 7
+          },
+          {
+            "id": "source-9",
+            "category": "water",
+            "value": 24
+          },
+          {
+            "id": "source-10",
+            "category": "fire",
+            "value": 41
+          }
+        ],
+        "B": [
+          {
+            "id": "transfer-0",
+            "category": "water",
+            "value": 0
+          },
+          {
+            "id": "transfer-1",
+            "category": "fire",
+            "value": 17
+          },
+          {
+            "id": "transfer-2",
+            "category": "fire",
+            "value": 34
+          },
+          {
+            "id": "transfer-3",
+            "category": "water",
+            "value": 8
+          },
+          {
+            "id": "transfer-4",
+            "category": "fire",
+            "value": 25
+          },
+          {
+            "id": "transfer-5",
+            "category": "fire",
+            "value": 42
+          },
+          {
+            "id": "transfer-6",
+            "category": "water",
+            "value": 16
+          },
+          {
+            "id": "transfer-7",
+            "category": "fire",
+            "value": 33
+          },
+          {
+            "id": "transfer-8",
+            "category": "fire",
+            "value": 7
+          },
+          {
+            "id": "transfer-9",
+            "category": "water",
+            "value": 24
+          },
+          {
+            "id": "transfer-10",
+            "category": "fire",
+            "value": 41
+          },
+          {
+            "id": "transfer-11",
+            "category": "fire",
+            "value": 15
+          },
+          {
+            "id": "transfer-12",
+            "category": "water",
+            "value": 32
+          },
+          {
+            "id": "transfer-13",
+            "category": "fire",
+            "value": 6
+          },
+          {
+            "id": "transfer-14",
+            "category": "fire",
+            "value": 23
+          },
+          {
+            "id": "transfer-15",
+            "category": "water",
+            "value": 40
+          },
+          {
+            "id": "transfer-16",
+            "category": "fire",
+            "value": 14
+          },
+          {
+            "id": "transfer-17",
+            "category": "fire",
+            "value": 31
+          },
+          {
+            "id": "transfer-18",
+            "category": "water",
+            "value": 5
+          },
+          {
+            "id": "transfer-19",
+            "category": "fire",
+            "value": 22
+          },
+          {
+            "id": "transfer-20",
+            "category": "fire",
+            "value": 39
+          },
+          {
+            "id": "transfer-21",
+            "category": "water",
+            "value": 13
+          },
+          {
+            "id": "transfer-22",
+            "category": "fire",
+            "value": 30
+          }
+        ]
+      },
+      "verification_keys": {
+        "author": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAcyS6YYZsqn6K7r2v32m2G7g4voxamNVfkPulTvJzjRE=\n-----END PUBLIC KEY-----\n",
+        "checker": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAe5AVNdYTdrKxW2Qk5bC4kdSiVcgSUh5qtikmT5tQC/U=\n-----END PUBLIC KEY-----\n"
+      },
+      "capsule": {
+        "capsule_id": "ba2687c4-1268-4fd5-8ca9-3b7c2a8781b8",
+        "version": 1,
+        "kind": "procedure",
+        "environment": {
+          "domain": "inventory",
+          "contract_version": "v1",
+          "contract_digest": "inventory-cursor-snapshot-v1",
+          "runner_fingerprint": "bounded-dsl-v1",
+          "capability_fingerprint": "inventory-read-filter-v1",
+          "read_write_class": "read-only"
+        },
+        "applicability": {
+          "domain": "inventory",
+          "read_write_class": "read-only"
+        },
+        "scope": {
+          "tenant": "demo",
+          "collective": "inventory-team"
+        },
+        "validity": {
+          "expires_at": "2026-12-01T23:03:57.413Z"
+        },
+        "provenance_roots": [
+          "demo-team"
+        ],
+        "procedure": {
+          "steps": [
+            {
+              "op": "set",
+              "name": "cursor",
+              "value": {
+                "literal": null
+              }
+            },
+            {
+              "op": "set",
+              "name": "rows",
+              "value": {
+                "literal": []
+              }
+            },
+            {
+              "op": "repeat_until",
+              "max_iterations": 20,
+              "steps": [
+                {
+                  "op": "call",
+                  "operation_id": "inventory.list",
+                  "params": {
+                    "object": {
+                      "cursor": {
+                        "ref": [
+                          "state",
+                          "cursor"
+                        ]
+                      }
+                    }
+                  },
+                  "save_as": "page"
+                },
+                {
+                  "op": "append",
+                  "name": "rows",
+                  "value": {
+                    "ref": [
+                      "results",
+                      "page",
+                      "data"
+                    ]
+                  }
+                },
+                {
+                  "op": "set",
+                  "name": "cursor",
+                  "value": {
+                    "ref": [
+                      "results",
+                      "page",
+                      "next_cursor"
+                    ]
+                  }
+                }
+              ],
+              "until": {
+                "eq": [
+                  {
+                    "ref": [
+                      "state",
+                      "cursor"
+                    ]
+                  },
+                  {
+                    "literal": null
+                  }
+                ]
+              }
+            },
+            {
+              "op": "call",
+              "operation_id": "inventory.filter",
+              "params": {
+                "object": {
+                  "rows": {
+                    "ref": [
+                      "state",
+                      "rows"
+                    ]
+                  },
+                  "category": {
+                    "ref": [
+                      "input",
+                      "category"
+                    ]
+                  }
+                }
+              },
+              "save_as": "selected"
+            },
+            {
+              "op": "return",
+              "value": {
+                "ref": [
+                  "results",
+                  "selected"
+                ]
+              }
+            }
+          ]
+        },
+        "integrity": {
+          "algorithm": "Ed25519-SHA256",
+          "key_id": "demo-author",
+          "digest": "f005c7a3ce19c7d0a47a800188642d854a27763b023c9c3924503a37cac96a75",
+          "signature": "7xiXVjDZ6gz+h8xA8r63zyjZJTrfKiTixYJ/f3c3QAHVgl/qqN87d9WqGcqE+nrn5AaeDcGE/PhNFsBYUS+SBg=="
+        }
+      },
+      "attestation": {
+        "capsule_digest": "f005c7a3ce19c7d0a47a800188642d854a27763b023c9c3924503a37cac96a75",
+        "cases_passed": 1,
+        "cases_total": 1,
+        "evidence_mode": "synthetic",
+        "checker_id": "isolated-checker",
+        "signature": "RBd1+zIIyY6AIEIp4fUL2DSTk2yW0I+D7XbUcmOcueRn6IPbCcpZFQ0cB6PAf4nCEC4hNsySIGWl8F1zSPKjCg=="
+      },
+      "checks": {
+        "transfer": true,
+        "incompatible": true,
+        "malicious": true,
+        "revoked": true
+      },
+      "outcomes": [
+        {
+          "agent": "A",
+          "passed": true,
+          "expectedCount": 7,
+          "actualCount": 7,
+          "reason": null,
+          "evidence_mode": "synthetic",
+          "capsule_id": "ba2687c4-1268-4fd5-8ca9-3b7c2a8781b8",
+          "recorded_at": "2026-12-01T22:03:57.522Z"
+        },
+        {
+          "agent": "B",
+          "passed": true,
+          "expectedCount": 15,
+          "actualCount": 15,
+          "reason": null,
+          "evidence_mode": "synthetic",
+          "capsule_id": "ba2687c4-1268-4fd5-8ca9-3b7c2a8781b8",
+          "recorded_at": "2026-12-01T22:03:57.622Z"
+        }
+      ],
+      "events": [
+        {
+          "type": "verified",
+          "agent": "A",
+          "passed": true
+        },
+        {
+          "type": "published",
+          "capsule_id": "ba2687c4-1268-4fd5-8ca9-3b7c2a8781b8"
+        }
+      ],
+      "cost": {
+        "unit": "connector calls",
+        "total": 12,
+        "payment_state": "not_attempted"
+      }
+    },
+    "error_type": null
+  },
+  "used_purchased_content": false,
+  "events": [
+    {
+      "type": "decision",
+      "action": "buy",
+      "reason": "no-usable-knowledge, purchase-within-budget"
+    },
+    {
+      "type": "purchase_requested"
+    },
+    {
+      "type": "purchase_returned",
+      "state": "delivered"
+    },
+    {
+      "type": "rejected",
+      "phase": "parse",
+      "reason": "Delivered answer is not a valid bounded procedure"
+    },
+    {
+      "type": "local_exploration",
+      "passed": true
+    },
+    {
+      "type": "outcome",
+      "reason": "purchased_procedure_rejected"
+    }
+  ],
+  "operator_observed_duration_ms": 12164
+}
