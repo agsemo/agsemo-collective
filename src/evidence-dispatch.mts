@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { verifyEvidence } from './evidence.mts';
 import { parseFlatProcedure } from './flat-procedure.mts';
 import { parseProposal } from './proposal.mts';
+import { normalizeJobAttribution } from './purchase.mts';
 
 export type EvidenceDocumentKind = 'plain-transfer' | 'autonomous-report' | 'console-bundle' | 'autonomous-bundle' | 'unknown';
 export type CheckStatus = 'valid' | 'invalid' | 'not-applicable';
@@ -77,6 +78,7 @@ const purchaseKeys = [
   'schema_version', 'operation_id', 'job_id', 'state', 'request_hash', 'cap_micro_usdc', 'created_at', 'http_status',
   'response_status', 'reported_cost_usd', 'cost_known', 'settlement', 'network_label', 'network_label_source',
   'answer', 'answer_sha256', 'limitations',
+  'provider_attribution',
 ];
 const reportOutcomes = ['not_purchased', 'delivery_unresolved', 'purchased_procedure_rejected', 'purchased_procedure_used'];
 const reportFieldsValid = (v: Rec): boolean => v.schema_version === 1 && exactKeys(v, reportKeys)
@@ -115,7 +117,11 @@ function empty(kind: EvidenceDocumentKind, reason: string | null = null): Eviden
 function bindPurchase(report: Rec, purchase: unknown, directTransfer?: Rec): EvidenceVerification['purchaseBindings'] {
   const checks = { operation: false as boolean | null, job: false as boolean | null, request: false as boolean | null, answer: false as boolean | null, procedure: false as boolean | null };
   if (!isRec(purchase)) return { status: 'invalid', checks, reason: 'Attached purchase evidence is not an object' };
-  const validShape = exactKeys(purchase, purchaseKeys) && purchase.schema_version === 1
+  const attributionValid = !own(purchase, 'provider_attribution') || (() => {
+    const normalized = normalizeJobAttribution(purchase.provider_attribution);
+    return normalized !== undefined && canonical(normalized) === canonical(purchase.provider_attribution);
+  })();
+  const validShape = exactKeys(purchase, purchaseKeys) && attributionValid && purchase.schema_version === 1
     && typeof purchase.operation_id === 'string' && (purchase.job_id === null || typeof purchase.job_id === 'string')
     && ['unknown', 'running', 'delivered'].includes(String(purchase.state))
     && typeof purchase.request_hash === 'string' && SHA256.test(purchase.request_hash)

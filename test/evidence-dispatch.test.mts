@@ -7,6 +7,8 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {verifyEvidenceDocument} from '../src/evidence-dispatch.mts';
 import {verifyEvidence} from '../src/evidence.mts';
+import {buildPurchaseEvidence} from '../src/purchase-evidence.mts';
+import {normalizeJobResponse} from '../src/purchase.mts';
 
 const script=fileURLToPath(new URL('../scripts/verify-evidence.mts',import.meta.url));
 const examplePath=fileURLToPath(new URL('../examples/telegraph-purchased-run.json',import.meta.url));
@@ -59,6 +61,27 @@ test('purchase evidence export binds exact operation, job, request, answer diges
  alteredProcedure.source_report.transfer.capsule.procedure.steps.push({op:'return',value:{literal:'tampered'}});
  const checkedProcedure=verifyEvidenceDocument(alteredProcedure);
  assert.notEqual(checkedProcedure.status,'verified','accepted altered signed procedure');
+});
+
+test('producer attribution survives exported bound bundle and rejects malformed or secret values',async()=>{
+ const report=await purchasedRun();
+ const legacy=await exportedPurchase();
+ const receiptHash='0x'+'ab'.repeat(32);
+ const response=normalizeJobResponse({status:'complete',jobId:legacy.job_id,answer:legacy.answer,costUsd:legacy.reported_cost_usd,
+  conversationId:'conversation-1',messageId:'message-1',sources:[{id:'source-1',providerId:'provider-1',receipt_hash:receiptHash}]},
+  {endpoint:'POST /agent/chat',observedAt:'2026-12-04T12:00:00.000Z',rawResponse:'{"status":"complete"}'});
+ const produced=buildPurchaseEvidence({id:legacy.operation_id,requestHash:legacy.request_hash,reserved:legacy.cap_micro_usdc,
+  state:legacy.state,created_at:legacy.created_at,http_status:legacy.http_status,jobId:legacy.job_id,response} as any);
+ const bundle={bundle_format:'agsemo-autonomous-evidence/1',source_report:report,purchase_evidence:{...legacy,...produced}};
+ assert.equal(verifyEvidenceDocument(bundle).status,'verified');
+ for(const mutate of [
+  (a:Record<string,any>)=>{a.reported_provider_ids=['anjoman_secret'];},
+  (a:Record<string,any>)=>{a.extra='unrecognized';},
+  (a:Record<string,any>)=>{a.raw_response_sha256=null;a.serialization_sha256=null;},
+ ]) {
+  const changed=clone(bundle);assert.ok(changed.purchase_evidence.provider_attribution);mutate(changed.purchase_evidence.provider_attribution);
+  assert.equal(verifyEvidenceDocument(changed).status,'invalid');
+ }
 });
 
 test('raw legacy signed transfer remains verifiable with its existing verifier contract',async()=>{
