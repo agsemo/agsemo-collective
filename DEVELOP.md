@@ -134,6 +134,15 @@ Set `DATABASE_URL` to the restricted role's connection string
 For durable task operations, configure a private `AUTH_CONFIG_PATH` JSON file outside the repository
 It contains an array of credentials with `token`, `expiresAt`, and `principal` fields; each principal has `tenant`, `collective`, `agent`, and scopes such as `tasks:read` or `tasks:write`
 Tokens must contain at least 24 characters
+
+The server binds to loopback by default
+A non-loopback `HOST` requires a literal IP address, a valid `TRUSTED_ORIGIN` and a credential with `execution:demo` or `execution:scenario`; missing or wrong route scopes reject execution
+Bearer-authenticated machine clients may omit Origin, while browser requests must match the configured trusted origin and Host
+Loopback browser requests must name a loopback host, including when both Origin and Host are supplied
+Demo and scenario bodies must be empty JSON objects, with a default 1 KiB limit
+The server shares four execution slots between direct routes and tasks it runs, and limits task admissions and direct execution to 30 requests per minute per remote IP
+These limits are per process; a separate task-worker process and multiple service instances do not share the server semaphore or rate window
+An authenticated demo uses the principal's tenant and collective, and the static Firebase viewer still hosts no execution or payment endpoint
 Start the task worker separately with the same restricted database role and server-owned credential file:
 
 ```sh
