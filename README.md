@@ -72,3 +72,5 @@ Model generation costs, hosted service costs and total cost comparisons are unkn
 ## More
 
 See [DEVELOP.md](DEVELOP.md) for developer checks, optional operator configuration, experiments and viewer deployment
+
+The [frozen three-family model comparison](experiments/issue-6/README.md) includes the exact source snapshot and an offline reconstruction command, inference results are reported separately from the supplied-procedure and scripted benchmarks
