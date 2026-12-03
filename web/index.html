@@ -27,41 +27,90 @@
   <a class="skip" href="#panel">Skip to report</a>
   <header class="top">
     <a class="brand" href="/" aria-label="agsemo collective home"><span class="brand-mark" aria-hidden="true">a:c</span> agsemo collective</a>
-    <div class="top-actions"><span class="viewer-label">Evidence viewer</span><button id="export-report" class="secondary" type="button">Export report</button></div>
+    <div class="top-actions">
+      <span class="viewer-label">Evidence viewer</span>
+      <button id="export-report" class="btn-quiet btn-small" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Export report</button>
+    </div>
   </header>
   <section class="intro" id="intro" aria-labelledby="intro-title">
     <div class="intro-content">
       <p class="eyebrow">Recorded testnet purchase · synthetic execution</p>
-      <h1 id="intro-title">Inspect a purchased procedure <br>used on synthetic data</h1>
-      <p id="intro-copy" class="intro-copy">The saved run records 7/7 checked records for A and 15/15 for B on different synthetic datasets. A and B are software roles run by the same team; this does not establish independent learning or measured benefit</p>
+      <h1 id="intro-title">A procedure bought once, checked, then reused by the next agent</h1>
+      <p id="intro-copy" class="intro-copy">This run bought one procedure through the Telegraph API. Agent A returned 7 of 7 expected records, agent B reused it on different data and returned 15 of 15, and agent C was refused under contract v2</p>
       <div class="entry-actions">
-        <button id="open-recorded" type="button">Inspect recorded purchase <span aria-hidden="true">→</span></button>
-        <a class="secondary action-link" href="https://github.com/agsemo/agsemo-collective#reproduce-with-new-input">Reproduce with new input ↗</a>
-        <label class="import-control secondary">Import report<input id="import" type="file" accept="application/json,.json" aria-label="Import report" aria-describedby="import-help"></label>
+        <button id="open-recorded" type="button">Inspect the recorded run<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button>
         <button id="run" type="button" hidden disabled>Run scenario</button>
+        <button id="open-import" type="button" hidden>Import report</button>
+        <a class="btn btn-quiet" href="https://www.youtube.com/watch?v=kXWR_P3cEeA" target="_blank" rel="noopener noreferrer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 20 12 6 21z"/></svg>Watch the demo</a>
       </div>
-      <p class="helper"><button id="explore-example" class="text-button" type="button">Explore invented example</button></p>
       <p id="run-help" class="helper" hidden>Runs a synthetic A → B → C scenario with built-in procedures, no API key or payment needed</p>
-      <p class="helper" id="import-help">Have a report? Open a JSON file, up to 2 MB, it stays on your device</p>
-      <p class="helper" id="mode-notice">This page shows a later saved purchase and synthetic execution, not the historical scripted scene in the video. It makes no current network request. The testnet label is operator-supplied; cost is unknown and settlement is unverified</p>
-      <p class="helper"><button id="download-example" class="text-button" type="button">Download invented example JSON</button></p>
+      <p id="mode-notice" class="helper"><span id="mode-notice-text">Synthetic data, with A, B and C run as software roles by one team. The testnet label is operator-supplied, cost is unknown, settlement is unverified and no baseline was measured. The video shows an earlier scripted scene, not this saved run, and this page makes no network request.</span> <button id="show-limits" class="link-button" type="button">What this report does not establish</button></p>
     </div>
-    <div class="procedure-preview" aria-label="Summary of the recorded purchase and synthetic execution">
-      <p class="preview-title">Recorded procedure · synthetic checks · same operator</p>
+    <div class="relay" id="relay">
+      <div class="relay-head">
+        <span class="relay-caption"><span id="relay-run">collective-live-4</span> · <span id="relay-created">2026-12-01 21:59:08 UTC</span></span>
+        <button id="relay-replay" class="btn-ghost" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Replay</button>
+      </div>
+      <div class="relay-diagram" role="img" aria-label="Relay of the recorded run: the Telegraph API reported delivery of one procedure, agent A returned 7 of 7 expected records, local checks passed, agent B returned 15 of 15 on different data, and agent C was refused under contract v2 with nothing executed">
+        <div class="relay-row">
+          <div class="relay-node">
+            <span class="relay-mark n1"><svg class="icon icon-20" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span>
+            <span class="relay-text"><span class="relay-label">Telegraph API</span><span class="relay-note f1">delivered, HTTP 200</span></span>
+          </div>
+          <span class="relay-wire"><span class="relay-wire-fill w1"></span><span class="relay-runner r1"></span></span>
+          <div class="relay-node">
+            <span class="relay-mark n2">A</span>
+            <span class="relay-text"><span class="relay-label">Agent A</span><span class="relay-figure f2"><span class="relay-number"><span class="relay-count" data-total="7">7</span>/7</span><span class="relay-note">records matched</span></span></span>
+          </div>
+          <span class="relay-wire"><span class="relay-wire-fill w2"></span><span class="relay-runner r2"></span></span>
+          <div class="relay-node">
+            <span class="relay-mark solid n3"><svg class="icon icon-22" viewBox="0 0 24 24"><path class="relay-check" d="M20 6 9 17l-5-5"/></svg></span>
+            <span class="relay-text"><span class="relay-label">Checker</span><span class="relay-note f3">local checks passed</span></span>
+          </div>
+          <span class="relay-wire"><span class="relay-wire-fill w3"></span><span class="relay-runner r3"></span></span>
+          <div class="relay-node">
+            <span class="relay-mark n4">B</span>
+            <span class="relay-text"><span class="relay-label">Agent B</span><span class="relay-figure f4"><span class="relay-number"><span class="relay-count" data-total="15">15</span>/15</span><span class="relay-note">on different data</span></span></span>
+          </div>
+        </div>
+        <div class="relay-branch">
+          <p class="relay-branch-title">The same capsule is then requested under contract v2</p>
+          <div class="relay-row">
+            <span class="relay-chip">8bfd30b3 · v1</span>
+            <span class="relay-wire"><span class="relay-wire-fill warn w4"></span></span>
+            <span class="relay-gate"></span>
+            <div class="relay-node roomy">
+              <span class="relay-mark warn n5">C</span>
+              <span class="relay-text"><span class="relay-label">Agent C</span><span class="relay-figure f5"><span class="relay-word">refused</span><span class="relay-note">contract v2, nothing executed</span></span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="procedure-preview" id="mode-preview" hidden>
+      <p class="preview-title">Inspect imported report evidence</p>
       <ol class="pathway">
-        <li><span class="agent-mark" aria-hidden="true">A</span><div><strong>Recorded procedure purchase</strong><p>Provider response saved; cost unknown, settlement unverified</p></div></li>
-        <li class="pathway-check"><span class="agent-mark" aria-hidden="true">✓</span><div><strong>Local checks passed</strong><p>Saved procedure matched; A returned 7/7 expected records</p></div></li>
-        <li><span class="agent-mark" aria-hidden="true">B</span><div><strong>Used on another synthetic dataset</strong><p>B returned 15/15 expected records; no independent operator or baseline</p></div></li>
+        <li><span class="agent-mark" aria-hidden="true">1</span><div><strong>Open a saved report</strong><p>Import JSON from your device</p></div></li>
+        <li class="pathway-check"><span class="agent-mark" aria-hidden="true">2</span><div><strong>Inspect its evidence</strong><p>Claims remain labelled by their source</p></div></li>
+        <li><span class="agent-mark" aria-hidden="true">3</span><div><strong>Export or replace it</strong><p>No agents run in viewer mode</p></div></li>
       </ol>
-      <p class="preview-note">These checks establish this saved run only; they do not establish model generalization, monetary savings, or settlement</p>
+      <p class="preview-note">The viewer inspects reports locally and does not execute agents</p>
     </div>
   </section>
   <section class="report-context" aria-label="Current report">
-    <div class="report-heading"><div><strong id="report-source">Example report</strong><span id="import-name" class="muted"></span></div><div><button id="reset-example" class="text-button" type="button" hidden>Show invented example</button><button id="reset-recorded" class="text-button" type="button" hidden>Back to recorded run</button><button id="download-purchase-record" class="text-button" type="button" hidden>Download purchase record</button></div></div>
-    <p id="recorded-source-hashes" class="helper" hidden></p>
-    <ul id="labels" class="labels" aria-label="Report provenance"></ul>
-    <div id="banner" class="banner" hidden></div>
-    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <div class="report-main">
+      <div class="report-title"><strong id="report-source">Example report</strong><span id="import-name" class="muted"></span><ul id="labels" class="labels" aria-label="Report provenance"></ul></div>
+      <dl id="recorded-source-hashes" class="hashes" hidden></dl>
+      <div id="banner" class="banner" hidden></div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="report-actions">
+      <label class="act import-control"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Import report<input id="import" type="file" accept="application/json,.json" aria-label="Import report" aria-describedby="import-help"></label>
+      <a class="act" href="https://github.com/agsemo/agsemo-collective#reproduce-with-new-input"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>Reproduce with new input</a>
+      <button id="reset-example" class="act" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>Show invented example</button>
+      <button id="reset-recorded" class="act" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Back to recorded run</button>
+      <button id="download-purchase-record" class="act" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download purchase record</button>
+    </div>
   </section>
   <div class="workspace">
     <nav aria-label="Report sections">
@@ -69,8 +118,10 @@
       <div id="tabs" class="tabs" role="tablist" aria-orientation="vertical" aria-label="Console views"></div>
       <details class="viewer-help"><summary>How to use this viewer</summary>
         <p>Start with the example, or download its JSON and import it to try the full flow</p>
+        <p id="import-help">Import opens a JSON file, up to 2 MB, and it stays on your device</p>
         <p>For your own run, import report.json from the scenario export or an evidence bundle from this viewer</p>
         <p>This viewer opens reports locally, running agents requires the local app</p>
+        <p><button id="download-example" class="link-button" type="button">Download invented example JSON</button></p>
         <a href="https://github.com/agsemo/agsemo-collective#run-locally" target="_blank" rel="noopener noreferrer">Run the app locally ↗</a>
       </details>
     </nav>
@@ -84,7 +135,7 @@
     </main>
   </div>
   <footer class="limits">
-    <details><summary>What this report does not establish</summary><ul id="limitations"></ul></details>
+    <details id="limits-details"><summary>What this report does not establish</summary><ul id="limitations"></ul></details>
     <div class="footer-note"><a href="https://github.com/agsemo/agsemo-collective" target="_blank" rel="noopener noreferrer">Source code on GitHub ↗</a><span id="deployment-version">Local development</span></div>
   </footer>
   <noscript><p class="noscript">Enable JavaScript to explore a report, no account is needed</p></noscript>

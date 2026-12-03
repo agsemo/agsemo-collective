@@ -10,7 +10,6 @@ import {
   type BenchmarkMetric,
   type CapsuleEntry,
   type ConsoleReport,
-  type Decision,
   type EvidenceLevel,
   type EvidenceState,
   type LifecycleState,
@@ -120,14 +119,6 @@ function when(value: string | undefined): string {
 }
 
 /* ---------- Vocabulary: every state says what it means ---------- */
-
-const DECISION_LABEL: Record<Decision, string> = {
-  reuse: 'Decision: reuse',
-  revalidate: 'Decision: revalidate',
-  buy: 'Decision: buy',
-  explore: 'Decision: explore',
-  abstain: 'Decision: abstain',
-};
 
 const OUTCOME: Record<OutcomeStatus, [string, Tone]> = {
   succeeded: ['Succeeded', 'ok'],
@@ -262,18 +253,41 @@ function totals(values: Array<Money | undefined>): Cell[] {
 
 /* ---------- View 1: task timeline ---------- */
 
-function renderTask(task: TaskEntry): HTMLElement {
+// A "Label: value. Label: value" line is shown as a list; any other wording stays one sentence.
+function checkedFacts(checked: string): Array<[string, string]> {
+  const pairs: Array<[string, string]> = [];
+  for (const part of checked.replace(/\.$/, '').split(/\.\s+/)) {
+    const match = /^([A-Z][^:.]{0,40}):\s+(\S.*)$/.exec(part);
+    if (!match) return [['Checked', checked]];
+    pairs.push([match[1], match[2]]);
+  }
+  return pairs;
+}
+
+function isIdentifier(value: string): boolean {
+  return /^[0-9a-f-]{16,}$/i.test(value);
+}
+
+function renderTask(task: TaskEntry, index: number): HTMLElement {
   const [outcomeLabel, outcomeTone] = OUTCOME[task.outcome.status];
   const card = h('article', `card outcome-${task.outcome.status}`);
   card.append(
     h('header', 'card-head', [
-      h('h3', undefined, `Agent ${task.agent}: ${task.title}`),
-      h('div', 'badges', [badge(DECISION_LABEL[task.decision], 'info'), badge(`Outcome: ${outcomeLabel}`, outcomeTone)]),
+      h('h3', undefined, [h('span', 'task-agent', task.agent.length <= 2 ? `Agent ${task.agent}` : task.agent), ` ${task.title}`]),
+      h('span', `task-status tone-${outcomeTone}`, [h('span', 'sr-only', 'Decision and outcome: '), `${task.decision} · ${outcomeLabel.toLowerCase()}`]),
     ]),
+    h('p', 'task-summary', task.outcome.summary),
   );
-  if (task.input_summary) card.append(paragraph(`Input: ${task.input_summary}`, 'muted'));
+  const rows: Array<[string, Cell]> = [];
+  if (task.input_summary) rows.push(['Input', task.input_summary]);
   if (task.capsule_id) {
-    card.append(paragraph(`Capsule: ${task.capsule_id} version ${task.capsule_version ?? 'not stated'}`, 'muted'));
+    rows.push(['Capsule', h('span', undefined, [h('span', 'code', task.capsule_id), ` version ${task.capsule_version ?? 'not stated'}`])]);
+  }
+  rows.push(...checkedFacts(task.outcome.checked));
+  if (task.cost) rows.push(['Cost', moneyCell(task.cost, '')]);
+  const factList = h('dl', 'task-facts');
+  for (const [term, value] of rows) {
+    factList.append(h('dt', undefined, term), h('dd', typeof value === 'string' && isIdentifier(value) ? 'code' : undefined, value));
   }
   const reasons = h('div', 'col', [h('h4', undefined, 'Why this decision'), list(task.reasons)]);
   const actions = h('div', 'col', [h('h4', undefined, 'Actions executed')]);
@@ -295,15 +309,36 @@ function renderTask(task: TaskEntry): HTMLElement {
   }
   const details = h('details', 'task-details');
   details.append(h('summary', undefined, 'View steps and checks'), h('div', 'cols', [reasons, actions]));
-  const outcome = h('div', `result tone-${outcomeTone}`);
-  outcome.append(h('strong', undefined, task.outcome.summary), paragraph(`Checked: ${task.outcome.checked}`));
+  const foot = h('div', 'task-foot', details);
   const meta: string[] = [];
   if (task.outcome.connector_calls !== undefined) meta.push(`${task.outcome.connector_calls} connector calls`);
   if (task.outcome.duration_ms !== undefined) meta.push(`${task.outcome.duration_ms} ms`);
-  if (meta.length > 0) outcome.append(paragraph(meta.join(' · '), 'muted'));
-  if (task.cost) outcome.append(h('p', 'muted', ['Cost: ', moneyCell(task.cost, '')]));
-  card.append(outcome, details);
-  return card;
+  if (meta.length > 0) foot.append(h('span', 'task-meta', meta.join(' · ')));
+  card.append(factList, foot);
+  const rail = h('div', 'step-rail', h('span', `lamp tone-${outcomeTone}`));
+  rail.setAttribute('aria-hidden', 'true');
+  return h('li', `step d${Math.min(index, 5)}`, [rail, card]);
+}
+
+let timelineObserver: IntersectionObserver | null = null;
+
+// The steps appear in order once the list scrolls into view; without motion they are simply there.
+function armTimeline(list: HTMLElement): void {
+  timelineObserver?.disconnect();
+  timelineObserver = null;
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  list.classList.add('armed');
+  const box = list.getBoundingClientRect();
+  if (box.width > 0 && box.top < window.innerHeight * 0.9 && box.bottom > 0) {
+    list.classList.add('reveal');
+    return;
+  }
+  timelineObserver = new IntersectionObserver((entries, observer) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    list.classList.add('reveal');
+    observer.disconnect();
+  }, { rootMargin: '0px 0px -10% 0px' });
+  timelineObserver.observe(list);
 }
 
 function renderTimeline(root: HTMLElement, report: ConsoleReport): void {
@@ -324,7 +359,9 @@ function renderTimeline(root: HTMLElement, report: ConsoleReport): void {
     const n = counts.get(status);
     if (n) tiles.append(tile(label.toLowerCase(), String(n), tone === 'ok' ? 'muted' : tone));
   }
-  root.append(tiles, ...report.tasks.map(renderTask));
+  const list = h('ol', 'timeline', report.tasks.map(renderTask));
+  root.append(tiles, list);
+  armTimeline(list);
 }
 
 /* ---------- View 2: capsule cards ---------- */
@@ -825,8 +862,21 @@ function updateRunAvailability(): void {
   const notice = document.getElementById('mode-notice');
   if (notice) notice.hidden = capabilities.canRunScenario;
   button.title = capabilities.runDisabledReason ?? '';
-  if (!staged) {
+  const relay = document.getElementById('relay');
+  if (relay) relay.hidden = staged === null;
+  const preview = document.getElementById('mode-preview');
+  if (preview) preview.hidden = staged !== null;
+  const importButton = document.getElementById('open-import');
+  if (importButton) importButton.hidden = staged !== null || capabilities.canRunScenario;
+  if (staged) {
+    const runId = document.getElementById('relay-run');
+    if (runId) runId.textContent = staged.report.run_id;
+    const created = document.getElementById('relay-created');
+    if (created) created.textContent = when(staged.report.created_at);
+  } else {
     const local = deploymentMode() === 'local';
+    const noticeText = document.getElementById('mode-notice-text');
+    if (noticeText) noticeText.textContent = 'The viewer opens reports on your device and makes no network request.';
     const eyebrow = document.querySelector<HTMLElement>('.intro .eyebrow');
     const title = document.getElementById('intro-title');
     const copy = document.getElementById('intro-copy');
@@ -892,8 +942,12 @@ function render(report: ConsoleReport, isSample: boolean, imported=false): void 
   if (sourceHashes) {
     sourceHashes.hidden = !currentSourceHashes || imported || report !== staged?.report;
     if (currentSourceHashes) {
-      sourceHashes.style.overflowWrap = 'anywhere';
-      sourceHashes.textContent = `Run file SHA-256: ${currentSourceHashes.run_sha256} · purchase export SHA-256: ${currentSourceHashes.purchase_sha256}`;
+      sourceHashes.replaceChildren(
+        h('dt', undefined, 'Run file SHA-256'),
+        h('dd', undefined, currentSourceHashes.run_sha256),
+        h('dt', undefined, 'Purchase export SHA-256'),
+        h('dd', undefined, currentSourceHashes.purchase_sha256),
+      );
     }
   }
   renderTimeline(byId('view-timeline'), report);
@@ -903,12 +957,12 @@ function render(report: ConsoleReport, isSample: boolean, imported=false): void 
   renderQueue(byId('view-queue'), report);
   renderOperations(byId('view-operations'), report, exportBundle);
   renderLimitations(report);
-  setTabCount('timeline', report.tasks ? `(${report.tasks.length})` : '');
-  setTabCount('capsules', report.capsules ? `(${report.capsules.length})` : '');
+  setTabCount('timeline', report.tasks ? String(report.tasks.length) : '');
+  setTabCount('capsules', report.capsules ? String(report.capsules.length) : '');
   const unsettled = report.purchases?.filter((p) => isUnresolved(p) || isAwaitingPayment(p)).length ?? 0;
-  setTabCount('budget', unsettled > 0 ? `(${unsettled} open)` : '');
+  setTabCount('budget', unsettled > 0 ? `${unsettled} open` : '');
   const open = report.queue?.filter((item) => item.state === 'open').length ?? 0;
-  setTabCount('queue', open > 0 ? `(${open} open)` : '');
+  setTabCount('queue', open > 0 ? `${open} open` : '');
 }
 
 function setStatus(message: string, isError = false): void {
@@ -1067,13 +1121,77 @@ byId('run').addEventListener('click', () => {
   void runScenario();
 });
 
+function scrollBehavior(): ScrollBehavior {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+}
+
+/* ---------- Hero relay: replay and count-up of the recorded figures ---------- */
+
+function initRelay(): void {
+  const relay = document.getElementById('relay');
+  const replay = document.getElementById('relay-replay');
+  if (!relay || !replay) return;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const running = new Map<HTMLElement, { frame: number; timer: number }>();
+  const finish = (counter: HTMLElement): void => {
+    const state = running.get(counter);
+    if (!state) return;
+    cancelAnimationFrame(state.frame);
+    clearTimeout(state.timer);
+    running.delete(counter);
+    counter.textContent = counter.dataset.total ?? counter.textContent;
+  };
+  const settle = (): void => {
+    for (const counter of [...running.keys()]) finish(counter);
+  };
+  // Each figure counts up when its own entrance starts, so the numbers stay in step with the relay.
+  relay.addEventListener('animationstart', (event) => {
+    if (event.animationName !== 'rise' || !(event.target instanceof HTMLElement)) return;
+    const counter = event.target.querySelector<HTMLElement>('.relay-count');
+    const total = Number(counter?.dataset.total);
+    if (!counter || !Number.isInteger(total) || total <= 0) return;
+    const duration = 400 + total * 35;
+    const startedAt = performance.now();
+    finish(counter);
+    const state = { frame: 0, timer: 0 };
+    const tick = (now: number): void => {
+      const progress = Math.min(1, (now - startedAt) / duration);
+      counter.textContent = String(Math.round(total * (1 - (1 - progress) ** 3)));
+      if (progress < 1) state.frame = requestAnimationFrame(tick);
+      else finish(counter);
+    };
+    running.set(counter, state);
+    counter.textContent = '0';
+    state.frame = requestAnimationFrame(tick);
+    // A throttled page may skip frames; the recorded figure must never stay on a partial value.
+    state.timer = window.setTimeout(() => finish(counter), duration + 150);
+  });
+  const syncReplay = (): void => {
+    replay.hidden = still.matches;
+    if (still.matches) settle();
+  };
+  syncReplay();
+  still.addEventListener('change', syncReplay);
+  replay.addEventListener('click', () => {
+    settle();
+    relay.classList.add('still');
+    void relay.offsetWidth;
+    relay.classList.remove('still');
+  });
+}
+
+initRelay();
 document.getElementById('open-recorded')?.addEventListener('click', () => {
-  resetRecorded('transfer');
-  byId('view-transfer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+  resetRecorded('timeline');
+  document.querySelector('.report-context')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 });
-document.getElementById('explore-example')?.addEventListener('click', () => {
-  resetExample('transfer');
-  byId('view-transfer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+document.getElementById('open-import')?.addEventListener('click', () => byId('import').click());
+document.getElementById('show-limits')?.addEventListener('click', () => {
+  const details = document.getElementById('limits-details');
+  if (!(details instanceof HTMLDetailsElement)) return;
+  details.open = true;
+  details.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+  details.querySelector('summary')?.focus({ preventScroll: true });
 });
 document.getElementById('reset-example')?.addEventListener('click', () => resetExample());
 document.getElementById('reset-recorded')?.addEventListener('click', () => resetRecorded());
