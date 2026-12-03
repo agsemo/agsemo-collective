@@ -148,6 +148,11 @@ Durable leases prevent an expired worker from publishing a result, but do not pr
 
 Without `DATABASE_URL`, task operations are ephemeral
 
+Task admission accepts `{"kind":"inventory-transfer"}` and resolves it to the fixed, versioned execution contract returned as `execution_contract`
+An explicit contract must exactly match the supported contract in `src/task-contract.mts`; arbitrary environments and unknown fields are rejected
+Migration `008_task_execution_contract.sql` backfills existing tasks and prevents later contract changes, while workers validate the persisted contract again before execution
+Idempotency still hashes the original JSON payload, so reordering payload keys can conflict with an existing idempotency key even when the explicit contract is semantically equivalent
+
 The outbox worker needs `DATABASE_URL`, `MEMORY_TENANT`, and migration `006_outbox_inbox.sql`; it writes deduplicated notifications to the durable inbox
 Start it separately:
 
